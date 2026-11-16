@@ -1,0 +1,313 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
+import type { Express } from 'express';
+import { connectDatabase, disconnectDatabase } from '../src/config/database';
+import { createApp } from '../src/app';
+import { env } from '../src/config/env';
+import { accessTokenFor, createUser, login } from './helpers';
+import { RefreshToken } from '../src/models/RefreshToken';
+import os from 'node:os';
+import path from 'node:path';
+
+describe('Authentication and Super Admin authorization', () => {
+  let mongo: MongoMemoryServer;
+  let app: Express;
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create({
+      instance: {
+        launchTimeout: 120000,
+      },
+      binary: {
+        downloadDir: path.join(os.homedir(), '.cache', 'mongodb-binaries'),
+      },
+    });
+    await connectDatabase(mongo.getUri());
+    app = createApp();
+  }, 180000);
+
+  beforeEach(async () => {
+    const collections = mongoose.connection.collections;
+    for (const key of Object.keys(collections)) {
+      await collections[key].deleteMany({});
+    }
+  });
+
+  afterAll(async () => {
+    await disconnectDatabase();
+    if (mongo) {
+      await mongo.stop();
+    }
+  });
+
+  it('1. missing token returns 401 on Super Admin API', async () => {
+    const res = await request(app).get('/api/super-admin/dashboard');
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('2. invalid token returns 401', async () => {
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', 'Bearer not.a.valid.token');
+    expect(res.status).toBe(401);
+  });
+
+  it('3. expired token returns 401', async () => {
+    const user = await createUser({
+      email: 'expired@example.com',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+
+    const expired = jwt.sign(
+      {
+        sub: user._id.toString(),
+        role: 'super_admin',
+        type: 'access',
+        exp: Math.floor(Date.now() / 1000) - 60,
+      },
+      env.jwtAccessSecret,
+    );
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${expired}`);
+    expect(res.status).toBe(401);
+  });
+
+  it('4. valid Super Admin token can access Super Admin API', async () => {
+    const user = await createUser({
+      email: 'super@example.com',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const token = accessTokenFor(user._id.toString(), 'super_admin');
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.stats).toBeDefined();
+    expect(res.body.data.stats.superAdmins).toBeGreaterThanOrEqual(1);
+  });
+
+  it('5. Admin token receives 403 on Super Admin API', async () => {
+    const user = await createUser({
+      email: 'admin@example.com',
+      password: 'Password123!',
+      role: 'admin',
+    });
+    const token = accessTokenFor(user._id.toString(), 'admin');
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('6. Teacher token receives 403 on Super Admin API', async () => {
+    const user = await createUser({
+      email: 'teacher@example.com',
+      password: 'Password123!',
+      role: 'teacher',
+    });
+    const token = accessTokenFor(user._id.toString(), 'teacher');
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('7. Student token receives 403 on Super Admin API', async () => {
+    const user = await createUser({
+      email: 'student@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const token = accessTokenFor(user._id.toString(), 'student');
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('8. suspended accounts cannot authenticate or access protected APIs', async () => {
+    const user = await createUser({
+      email: 'suspended@example.com',
+      password: 'Password123!',
+      role: 'student',
+      status: 'suspended',
+    });
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'suspended@example.com',
+      password: 'Password123!',
+    });
+    expect(loginRes.status).toBe(403);
+
+    const forged = accessTokenFor(user._id.toString(), 'student');
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${forged}`);
+    expect(meRes.status).toBe(403);
+  });
+
+  it('9. public users cannot register as Super Admin', async () => {
+    const res = await request(app).post('/api/auth/register').send({
+      fullName: 'Attacker',
+      email: 'attacker-sa@example.com',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    expect(res.status).toBe(403);
+
+    const created = await mongoose.connection.collection('users').findOne({
+      email: 'attacker-sa@example.com',
+    });
+    expect(created).toBeNull();
+  });
+
+  it('10. public users cannot register as Admin', async () => {
+    const res = await request(app).post('/api/auth/register').send({
+      fullName: 'Attacker Admin',
+      email: 'attacker-admin@example.com',
+      password: 'Password123!',
+      role: 'admin',
+    });
+    expect(res.status).toBe(403);
+
+    const created = await mongoose.connection.collection('users').findOne({
+      email: 'attacker-admin@example.com',
+    });
+    expect(created).toBeNull();
+  });
+
+  it('student registration forces student role and returns access token', async () => {
+    const res = await request(app).post('/api/auth/register').send({
+      fullName: 'Fatuma Ali',
+      email: 'fatuma@example.com',
+      password: 'Password123!',
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.role).toBe('student');
+    expect(res.body.data.accessToken).toBeTruthy();
+    expect(res.body.data.user.passwordHash).toBeUndefined();
+    expect(res.headers['set-cookie']).toBeTruthy();
+  });
+
+  it('logout revokes refresh token behavior', async () => {
+    await createUser({
+      email: 'logout@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+
+    const { accessToken, cookies } = await login(app, 'logout@example.com', 'Password123!');
+    expect(cookies.length).toBeGreaterThan(0);
+
+    const logoutRes = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', cookies)
+      .set('Authorization', `Bearer ${accessToken}`);
+    expect(logoutRes.status).toBe(200);
+
+    const refreshRes = await request(app).post('/api/auth/refresh').set('Cookie', cookies);
+    expect(refreshRes.status).toBe(401);
+
+    const active = await RefreshToken.countDocuments({ revokedAt: { $exists: false } });
+    expect(active).toBe(0);
+  });
+
+  it('refresh rotates tokens for an active session', async () => {
+    await createUser({
+      email: 'refresh@example.com',
+      password: 'Password123!',
+      role: 'teacher',
+    });
+
+    const { cookies } = await login(app, 'refresh@example.com', 'Password123!');
+    const refreshRes = await request(app).post('/api/auth/refresh').set('Cookie', cookies);
+
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.data.accessToken).toBeTruthy();
+    expect(refreshRes.headers['set-cookie']).toBeTruthy();
+  });
+
+  it('authorization uses database role, not token role claim', async () => {
+    const student = await createUser({
+      email: 'claim@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+
+    const forged = jwt.sign(
+      { sub: student._id.toString(), role: 'super_admin', type: 'access' },
+      env.jwtAccessSecret,
+      { expiresIn: '15m' },
+    );
+
+    const res = await request(app)
+      .get('/api/super-admin/dashboard')
+      .set('Authorization', `Bearer ${forged}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects duplicate student registration emails', async () => {
+    const first = await request(app).post('/api/auth/register').send({
+      fullName: 'First Student',
+      email: 'dup@example.com',
+      password: 'Password123!',
+    });
+    expect(first.status).toBe(201);
+
+    const second = await request(app).post('/api/auth/register').send({
+      fullName: 'Second Student',
+      email: 'dup@example.com',
+      password: 'Password123!',
+    });
+    expect(second.status).toBe(409);
+  });
+
+  it('forgot and reset password workflow updates credentials', async () => {
+    await createUser({
+      email: 'resetme@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+
+    const forgot = await request(app).post('/api/auth/forgot-password').send({
+      email: 'resetme@example.com',
+    });
+    expect(forgot.status).toBe(200);
+    expect(forgot.body.data.resetToken).toBeTruthy();
+
+    const reset = await request(app).post('/api/auth/reset-password').send({
+      token: forgot.body.data.resetToken,
+      password: 'NewPassword123!',
+    });
+    expect(reset.status).toBe(200);
+
+    const oldLogin = await request(app).post('/api/auth/login').send({
+      email: 'resetme@example.com',
+      password: 'Password123!',
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request(app).post('/api/auth/login').send({
+      email: 'resetme@example.com',
+      password: 'NewPassword123!',
+    });
+    expect(newLogin.status).toBe(200);
+    expect(newLogin.body.data.user.role).toBe('student');
+  });
+});

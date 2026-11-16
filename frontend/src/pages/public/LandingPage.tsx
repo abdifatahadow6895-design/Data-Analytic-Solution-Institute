@@ -1,0 +1,497 @@
+import { useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  GraduationCap,
+  Laptop,
+  LineChart,
+  Monitor,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  Video,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PublicNavbar } from '@/components/layout/PublicNavbar';
+import { PublicFooter } from '@/components/layout/PublicFooter';
+import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
+import { EducationalIllustration } from '@/components/branding/EducationalIllustration';
+import { Badge } from '@/components/ui/Badge';
+import { DemoBanner } from '@/components/ui/DemoBanner';
+import { DEMO_COURSES, formatKes } from '@/data/demoCourses';
+import { DEMO_INSTRUCTORS } from '@/data/demoInstructors';
+import { APP_NAME, APP_SLOGAN } from '@/utils/constants';
+
+const learningPaths = [
+  {
+    title: 'Data Analysis Track',
+    slug: 'data-analytics-fundamentals',
+    blurb: 'Foundations for cleaning, analysing and reporting workplace data.',
+    tone: 'from-violet to-royal',
+  },
+  {
+    title: 'Business Intelligence Track',
+    slug: 'business-intelligence-reporting',
+    blurb: 'Dashboards, KPIs and stakeholder-ready reporting.',
+    tone: 'from-royal to-cyan',
+  },
+  {
+    title: 'Excel for Professionals',
+    slug: 'data-analytics-fundamentals',
+    blurb: 'Spreadsheet analytics for everyday business decisions.',
+    tone: 'from-teal to-green',
+  },
+  {
+    title: 'SQL for Data Analysis',
+    slug: 'sql-for-analysts',
+    blurb: 'Query relational data with confidence.',
+    tone: 'from-orange to-violet',
+  },
+  {
+    title: 'Python for Data Analytics',
+    slug: 'python-for-data-analysis',
+    blurb: 'Automate analysis with Python and Pandas.',
+    tone: 'from-purple to-royal',
+  },
+] as const;
+
+const stats = [
+  { label: 'Learners', value: '—', note: 'Pending' },
+  { label: 'Professional Courses', value: String(DEMO_COURSES.length), note: 'Demo catalogue' },
+  { label: 'Expert Instructors', value: '—', note: 'Pending approval' },
+  { label: 'Completion Rate', value: '—', note: 'Pending' },
+  { label: 'Certificates', value: '—', note: 'Pending' },
+] as const;
+
+const faqs = [
+  {
+    q: 'How do I register as a student?',
+    a: 'Use Get Started to create a student account. Teachers and administrators are provisioned by authorised staff.',
+  },
+  {
+    q: 'How are course fees structured?',
+    a: 'Programmes are designed with independent monthly subscriptions. Fees shown in the demonstration catalogue are samples pending operational confirmation.',
+  },
+  {
+    q: 'Do you support monthly subscriptions?',
+    a: 'Yes — each course is planned with monthly access. Subscription activation and expiry enforcement connect as payment modules go live.',
+  },
+  {
+    q: 'Is M-Pesa payment live?',
+    a: 'The student payment interface is available for demonstration. Live M-Pesa settlement requires production credentials and callbacks.',
+  },
+  {
+    q: 'How do live classes work?',
+    a: 'Teachers schedule sessions (for example Google Meet). Students join from the student portal when live-class modules are enabled.',
+  },
+  {
+    q: 'How long do I keep course access?',
+    a: 'Access follows the active subscription window for each course. Exact policy will be published with production billing.',
+  },
+  {
+    q: 'Will I receive a certificate?',
+    a: 'Certificate issuance is planned after verified course completion. The certificates area is prepared but not yet issuing live credentials.',
+  },
+  {
+    q: 'Where do I find learning materials?',
+    a: 'PDFs, recorded lessons and resources appear in the student portal for enrolled courses once content modules are connected.',
+  },
+] as const;
+
+function FaqItem({ question, answer }: { question: string; answer: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-b border-navy/10">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-4 py-4 text-left"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span className="text-sm font-semibold text-navy sm:text-base">{question}</span>
+        <ChevronDown
+          size={18}
+          className={`shrink-0 text-violet transition ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open ? <p className="pb-4 text-sm leading-relaxed text-navy/60">{answer}</p> : null}
+    </div>
+  );
+}
+
+export function LandingPage() {
+  const featured = DEMO_COURSES.slice(0, 6);
+
+  return (
+    <div className="min-h-screen bg-white">
+      {/* Hero — matches institutional navy/gold reference; no human photographs */}
+      <section className="relative min-h-[100svh] overflow-hidden bg-[#071428]">
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(21,101,192,0.35),transparent_55%),radial-gradient(ellipse_at_20%_80%,rgba(124,58,237,0.18),transparent_50%),linear-gradient(105deg,#071428_0%,#0b1f4a_45%,#132a5c_100%)]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.12]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+        <PublicNavbar variant="transparent" />
+
+        <div className="relative z-10 mx-auto grid min-h-[100svh] max-w-6xl items-center gap-10 px-6 pb-16 pt-28 lg:grid-cols-[1.15fr_0.85fr] lg:pb-20 lg:pt-24">
+          <div className="animate-fade-up max-w-xl">
+            <div className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-gold/40 bg-navy/40 px-3 py-1.5 backdrop-blur">
+              <InstitutionalLogo size="xs" variant="mark" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+                Analytics education
+              </span>
+            </div>
+            <h1 className="text-4xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+              Build analytical skill that turns data into decisions
+            </h1>
+            <p className="mt-4 text-lg font-medium text-gold">{APP_SLOGAN}</p>
+            <p className="mt-4 max-w-lg text-base leading-relaxed text-white/75">
+              {APP_NAME} prepares learners for practical analytics work through structured courses,
+              live instruction, and a modern learning platform.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link
+                to="/courses"
+                className="rounded-md bg-gold px-6 py-3 text-sm font-semibold text-navy transition hover:brightness-105"
+              >
+                Explore Courses
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-md border border-white/35 bg-transparent px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Get Started
+              </Link>
+            </div>
+            <div className="mt-10 grid gap-3 sm:grid-cols-3">
+              {[
+                { icon: Monitor, label: 'Online Learning' },
+                { icon: GraduationCap, label: 'Expert Instructors' },
+                { icon: BookOpen, label: 'Professional Courses' },
+              ].map(({ icon: Icon, label }) => (
+                <div
+                  key={label}
+                  className="flex items-center gap-2 rounded-lg border border-white/12 bg-white/5 px-3 py-2.5 text-xs font-medium text-white/90 backdrop-blur"
+                >
+                  <Icon size={16} className="shrink-0 text-gold" />
+                  {label}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="animate-fade-up hidden justify-self-end lg:block">
+            <EducationalIllustration scene="hero" className="w-full max-w-md drop-shadow-2xl" />
+          </div>
+        </div>
+      </section>
+
+      {/* Popular Learning Paths */}
+      <section className="bg-light-grey px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Pathways</p>
+          <h2 className="mt-3 text-3xl font-bold text-navy">Popular Learning Paths</h2>
+          <p className="mt-3 max-w-2xl text-navy/60">
+            Structured tracks that map to demonstration catalogue programmes.
+          </p>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {learningPaths.map((path) => (
+              <Link
+                key={path.title}
+                to={`/courses/${path.slug}`}
+                className="group overflow-hidden rounded-2xl border border-navy/8 bg-white shadow-sm shadow-violet/5 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-violet/15"
+              >
+                <div className={`h-2 bg-gradient-to-r ${path.tone}`} />
+                <div className="p-5">
+                  <Sparkles size={18} className="text-violet" />
+                  <h3 className="mt-3 text-sm font-semibold text-navy group-hover:text-violet">
+                    {path.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-navy/55">{path.blurb}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Institutional statistics — labelled placeholders */}
+      <section className="bg-white px-6 py-16">
+        <div className="mx-auto max-w-6xl">
+          <DemoBanner>
+            Institutional statistics below are placeholders until official figures are confirmed. Do
+            not treat dashes as live results.
+          </DemoBanner>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {stats.map((s) => (
+              <div
+                key={s.label}
+                className="rounded-2xl border border-violet/15 bg-gradient-to-br from-violet/5 to-royal/5 p-5 text-center"
+              >
+                <p className="text-3xl font-bold text-navy">{s.value}</p>
+                <p className="mt-1 text-sm font-semibold text-navy/80">{s.label}</p>
+                <p className="mt-1 text-[11px] text-navy/45">{s.note}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Featured courses */}
+      <section id="courses" className="bg-light-grey px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Catalogue</p>
+              <h2 className="mt-3 text-3xl font-bold text-navy">Featured Courses</h2>
+              <p className="mt-3 max-w-2xl text-navy/60">
+                Demonstration catalogue for review — not presented as officially approved offerings
+                until verified.
+              </p>
+            </div>
+            <Link to="/courses" className="text-sm font-semibold text-violet hover:underline">
+              View full catalogue →
+            </Link>
+          </div>
+          <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {featured.map((course) => (
+              <article
+                key={course.slug}
+                className="flex flex-col rounded-2xl border border-navy/8 bg-white p-6 shadow-sm shadow-violet/5 transition hover:border-violet/30 hover:shadow-md"
+              >
+                <div className="flex h-28 items-center justify-center rounded-xl bg-gradient-to-br from-violet/15 to-royal/15">
+                  <EducationalIllustration scene="learning" className="h-24 w-auto" />
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Badge>{course.level}</Badge>
+                  <Badge variant="warning">Demo</Badge>
+                  <Badge variant="muted">{course.topics[0]}</Badge>
+                </div>
+                <h3 className="mt-3 text-lg font-semibold text-navy">{course.title}</h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-navy/60">{course.summary}</p>
+                <ul className="mt-3 space-y-1 text-xs text-navy/55">
+                  <li className="flex items-center gap-1">
+                    <Clock3 size={12} /> {course.duration}
+                  </li>
+                  <li>Skills: {course.topics.slice(0, 3).join(', ')}</li>
+                </ul>
+                <p className="mt-4 text-sm font-semibold text-navy">
+                  {formatKes(course.monthlyPriceKes)}
+                  <span className="font-normal text-navy/50"> / month</span>
+                </p>
+                <Link
+                  to={`/courses/${course.slug}`}
+                  className="mt-4 inline-flex justify-center rounded-md bg-gradient-to-r from-violet to-royal px-4 py-2.5 text-sm font-semibold text-white"
+                >
+                  Enrol / View course
+                </Link>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* About */}
+      <section className="bg-white px-6 py-20">
+        <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-2 lg:items-center">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">About DASI</p>
+            <h2 className="mt-3 text-3xl font-bold text-navy">About the Institute</h2>
+            <p className="mt-4 text-base leading-relaxed text-navy/65">
+              {APP_NAME} is building a focused learning environment for data analytics education —
+              combining institutional structure with practical tools and role-based access for
+              students, teachers and administrators.
+            </p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {[
+                {
+                  title: 'Mission',
+                  text: 'Equip learners to turn organisational data into clear insight.',
+                },
+                {
+                  title: 'Vision',
+                  text: 'A trusted institute for applied analytics education.',
+                },
+                {
+                  title: 'Values',
+                  text: 'Practical excellence, transparency and responsible impact.',
+                },
+                {
+                  title: 'Methodology',
+                  text: 'Lab-style practice, guided pathways and instructor support.',
+                },
+              ].map((item) => (
+                <div key={item.title} className="rounded-xl border border-violet/15 bg-violet/5 p-4">
+                  <h3 className="text-sm font-semibold text-navy">{item.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-navy/60">{item.text}</p>
+                </div>
+              ))}
+            </div>
+            <Link
+              to="/about"
+              className="mt-6 inline-block text-sm font-semibold text-violet hover:underline"
+            >
+              Why choose DASI →
+            </Link>
+          </div>
+          <EducationalIllustration scene="analytics" className="w-full max-w-md justify-self-center" />
+        </div>
+      </section>
+
+      {/* Instructors — no human photos */}
+      <section className="bg-light-grey px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Faculty</p>
+              <h2 className="mt-3 text-3xl font-bold text-navy">Instructor directory</h2>
+              <p className="mt-3 max-w-2xl text-navy/60">
+                Initial-based avatars only. Staff identities are placeholders pending confirmation.
+              </p>
+            </div>
+            <Link to="/instructors" className="text-sm font-semibold text-violet hover:underline">
+              View all instructors →
+            </Link>
+          </div>
+          <div className="mt-6">
+            <DemoBanner>
+              Placeholder instructor cards — replace with official DASI faculty records before launch.
+            </DemoBanner>
+          </div>
+          <div className="mt-4 grid gap-6 md:grid-cols-3">
+            {DEMO_INSTRUCTORS.map((person, idx) => (
+              <Link
+                key={person.slug}
+                to={`/instructors/${person.slug}`}
+                className="rounded-2xl border border-navy/8 bg-white p-6 shadow-sm transition hover:border-violet/30 hover:shadow-md"
+              >
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet to-royal text-lg font-bold text-white">
+                  {String(idx + 1).padStart(2, '0')}
+                </div>
+                <div className="mt-4">
+                  <Badge variant="warning">Placeholder</Badge>
+                </div>
+                <h3 className="mt-3 text-base font-semibold text-navy">{person.displayName}</h3>
+                <p className="mt-1 text-sm text-navy/55">{person.title}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Learning experience */}
+      <section className="bg-white px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Experience</p>
+          <h2 className="mt-3 text-3xl font-bold text-navy">Learning experience</h2>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: Laptop, title: 'Online learning', text: 'Access lessons and materials anywhere.' },
+              { icon: Video, title: 'Live classes', text: 'Scheduled sessions with instructors.' },
+              { icon: LineChart, title: 'Projects & assessments', text: 'Apply skills with practical work.' },
+              { icon: Award, title: 'Certificates', text: 'Completion credentials when modules go live.' },
+              { icon: BookOpen, title: 'Practical lessons', text: 'Tool-focused analytics practice.' },
+              { icon: ShieldCheck, title: 'Assignments', text: 'Deadlines and submission workflows.' },
+              { icon: Users, title: 'Student support', text: 'Messages and announcements channels.' },
+              { icon: CheckCircle2, title: 'Course assessments', text: 'Quizzes and progress tracking.' },
+            ].map(({ icon: Icon, title, text }) => (
+              <div
+                key={title}
+                className="rounded-2xl border border-navy/8 bg-gradient-to-br from-white to-violet/5 p-5 shadow-sm"
+              >
+                <Icon className="text-violet" size={22} />
+                <h3 className="mt-3 text-sm font-semibold text-navy">{title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-navy/60">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Success stories placeholders */}
+      <section className="bg-gradient-to-br from-violet/5 to-royal/5 px-6 py-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Outcomes</p>
+          <h2 className="mt-3 text-3xl font-bold text-navy">Student success stories</h2>
+          <DemoBanner>
+            No invented testimonials — layout placeholders until verified stories are supplied.
+          </DemoBanner>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            {['Story A', 'Story B', 'Story C'].map((label) => (
+              <div
+                key={label}
+                className="rounded-2xl border border-dashed border-violet/25 bg-white p-6"
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet/15 text-xs font-bold text-violet">
+                  —
+                </div>
+                <Badge variant="muted">Pending approval</Badge>
+                <p className="mt-4 text-sm italic text-navy/45">
+                  “Approved student outcome narrative will appear here.”
+                </p>
+                <p className="mt-3 text-xs text-navy/40">{label}</p>
+              </div>
+            ))}
+          </div>
+          <Link
+            to="/success-stories"
+            className="mt-6 inline-block text-sm font-semibold text-violet hover:underline"
+          >
+            View success stories page →
+          </Link>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="bg-white px-6 py-20">
+        <div className="mx-auto max-w-3xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">FAQ</p>
+          <h2 className="mt-3 text-3xl font-bold text-navy">Frequently asked questions</h2>
+          <div className="mt-8 rounded-2xl border border-navy/8 bg-light-grey/60 px-5 sm:px-6">
+            {faqs.map((item) => (
+              <FaqItem key={item.q} question={item.q} answer={item.a} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Contact CTA */}
+      <section className="bg-navy px-6 py-16">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-2xl font-bold text-white sm:text-3xl">Ready to get started?</h2>
+            <p className="mt-2 max-w-xl text-sm text-white/70">
+              Contact admissions or create your student account today.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/contact"
+              className="rounded-md bg-gold px-5 py-3 text-sm font-semibold text-navy"
+            >
+              Contact us
+            </Link>
+            <Link
+              to="/register"
+              className="rounded-md border border-white/30 px-5 py-3 text-sm font-semibold text-white"
+            >
+              Get Started
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <PublicFooter />
+    </div>
+  );
+}

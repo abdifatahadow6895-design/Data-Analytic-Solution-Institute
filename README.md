@@ -8,7 +8,7 @@
 DATA-ANALYTIC-SOLUTION-INSTITUTE/
 ├── frontend/       Public website + Student portal + Teacher portal (:5173)
 ├── backend/        ONE shared Express + MongoDB API (:5000)
-├── super-admin/    Single management console (Admin + Super Admin) (:5175)
+├── super-admin/    Sole management dashboard — Super Admin only (:5175)
 ├── docs/
 └── README.md
 ```
@@ -21,7 +21,7 @@ There is **no** separate `user/`, `admin/`, or second backend.
 |--------|------|----------|
 | `frontend` | 5173 | Homepage, About, Courses, Contact, Registration, Student & Teacher dashboards |
 | `backend` | 5000 | Auth, models, management APIs, shared services |
-| `super-admin` | 5175 | Consolidated management console for Admin and Super Admin |
+| `super-admin` | 5175 | Sole management console for Super Admin |
 
 ## Start commands
 
@@ -37,18 +37,28 @@ cd super-admin && npm install && npm run dev
 ```
 
 - Public / learning: http://localhost:5173  
-- Management portal: http://localhost:5175/auth/login  
+- Super Admin portal: http://localhost:5175/auth/login  
 
 ## Roles
 
-- **Student / Teacher** → `frontend` (`/student`, `/teacher`)
-- **Admin / Super Admin** → `super-admin` (`/super-admin/*`) — one management application
-- Super Admin retains elevated controls (Roles & Permissions, System Management)
-- The `admin` database role is preserved; legacy `/admin/*` paths redirect into `/super-admin/*`
+Only three roles exist:
+
+- **Student** → `frontend` (`/student`)
+- **Teacher** → `frontend` (`/teacher`)
+- **Super Admin** → `super-admin` (`/super-admin/*`) — sole management authority
+
+There is **no** `admin` role.
+
+If a legacy Admin account still exists in the database, run:
+
+```bash
+cd backend && npm run migrate:remove-admin-role
+```
+
+That suspends those accounts and remaps them off `admin` without deleting records.
 
 ## Safety
 
 - Do not use Mubarak Secondary School files, databases, or env.
 - Do not commit `.env` files.
 - Demonstration data is labelled in the UI where APIs are not live.
-# data-analytic-institution

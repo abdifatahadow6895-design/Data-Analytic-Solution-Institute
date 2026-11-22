@@ -22,7 +22,7 @@ export function RegisterPage() {
   const [loading, setLoading] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/student" replace />;
+    return <Navigate to="/student/catalog" replace />;
   }
 
   async function onSubmit(event: FormEvent) {
@@ -54,8 +54,8 @@ export function RegisterPage() {
     setLoading(true);
     try {
       await register(fullName.trim(), email.trim(), password);
-      setSuccess('Account created successfully. Redirecting to your student dashboard…');
-      navigate('/student', { replace: true });
+      setSuccess('Account created successfully. Redirecting to the course catalogue…');
+      navigate('/student/catalog', { replace: true });
     } catch (err) {
       if (isAxiosError(err)) {
         const status = err.response?.status;

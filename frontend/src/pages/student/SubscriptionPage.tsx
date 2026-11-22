@@ -1,21 +1,71 @@
-import { PageHeader } from '@/components/ui/PageHeader';
-import { DemoBanner } from '@/components/ui/DemoBanner';
-import { DataTable, StatusBadge, type DataColumn } from '@/components/ui/DataTable';
-import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from '@/data/demoPlatform';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { isAxiosError } from 'axios';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { DataTable, StatusBadge, type DataColumn } from '@/components/ui/DataTable';
+import { fetchStudentSubscriptions, type SubscriptionDto } from '@/services/billing';
 
-const columns: DataColumn<DemoSubscription>[] = [
-  { key: 'course', header: 'Course', render: (r) => r.course },
-  { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-  { key: 'renews', header: 'Renews', render: (r) => r.renews },
+const columns: DataColumn<SubscriptionDto>[] = [
+  {
+    key: 'course',
+    header: 'Course',
+    render: (r) => r.course?.title ?? '—',
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (r) => <StatusBadge status={r.status} />,
+  },
+  {
+    key: 'startsAt',
+    header: 'Starts',
+    render: (r) => new Date(r.startsAt).toLocaleDateString(),
+  },
+  {
+    key: 'expiresAt',
+    header: 'Expires',
+    render: (r) => new Date(r.expiresAt).toLocaleDateString(),
+  },
+  {
+    key: 'renew',
+    header: 'Action',
+    render: (r) =>
+      r.status === 'active' || r.status === 'expired' || r.status === 'unpaid' ? (
+        <Link
+          to={`/student/payments?courseId=${r.course?.id ?? ''}`}
+          className="text-xs font-semibold text-royal hover:underline"
+        >
+          Renew
+        </Link>
+      ) : (
+        '—'
+      ),
+  },
 ];
 
 export function SubscriptionPage() {
+  const [rows, setRows] = useState<SubscriptionDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setRows(await fetchStudentSubscriptions());
+      } catch (err) {
+        setError(
+          isAxiosError(err)
+            ? (err.response?.data?.message as string) || 'Failed to load subscriptions'
+            : 'Failed to load subscriptions',
+        );
+      }
+    })();
+  }, []);
+
   return (
     <div>
       <PageHeader
-        title="Monthly subscription status"
-        description="Track active and expired course subscriptions."
+        title="Active Subscriptions"
+        description="Monthly course subscriptions. Access stops automatically when a subscription expires."
         actions={
           <Link
             to="/student/payments"
@@ -25,10 +75,8 @@ export function SubscriptionPage() {
           </Link>
         }
       />
-      <DemoBanner>
-        Subscription rows are demonstration samples for the review meeting.
-      </DemoBanner>
-      <DataTable columns={columns} rows={DEMO_SUBSCRIPTIONS} rowKey={(r) => r.id} />
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />
     </div>
   );
 }

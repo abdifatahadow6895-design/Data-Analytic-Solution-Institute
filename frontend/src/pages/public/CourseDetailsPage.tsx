@@ -64,10 +64,10 @@ export function CourseDetailsPage() {
           <p className="mt-2 text-sm text-navy/55">{course.duration}</p>
           <div className="mt-6 flex flex-col gap-3">
             <Link
-              to="/register"
+              to="/register-and-pay"
               className="rounded-md bg-gold px-4 py-2.5 text-center text-sm font-semibold text-navy transition hover:brightness-105"
             >
-              Get Started
+              Register Now
             </Link>
             <Link
               to="/contact"
@@ -77,7 +77,7 @@ export function CourseDetailsPage() {
             </Link>
           </div>
           <p className="mt-4 text-xs leading-relaxed text-navy/45">
-            Live M-Pesa activation is not enabled in this demonstration build.
+            Pay via M-Pesa Send Money. Course access unlocks after administrator verification.
           </p>
         </aside>
       </div>

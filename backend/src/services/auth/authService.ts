@@ -34,10 +34,18 @@ function toAuthContext(user: IUserDocument): AuthUserContext {
     id: user._id.toString(),
     fullName: user.fullName,
     email: user.email,
+    phoneNumber: user.phoneNumber,
     role: user.role,
     status: user.status,
     isEmailVerified: user.isEmailVerified,
   };
+}
+
+function normalizePhoneForLookup(value: string): string | null {
+  const digits = value.replace(/\D/g, '');
+  if (/^07\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^2547\d{8}$/.test(digits)) return digits;
+  return null;
 }
 
 async function issueTokenPair(user: IUserDocument): Promise<{
@@ -110,8 +118,13 @@ export async function loginUser(
   input: LoginInput,
   meta?: { ip?: string; userAgent?: string },
 ) {
-  const email = input.email.toLowerCase().trim();
-  const user = await User.findOne({ email }).select('+passwordHash');
+  const identifier = input.email.trim();
+  const email = identifier.toLowerCase();
+  const phone = normalizePhoneForLookup(identifier);
+
+  const user = await User.findOne(
+    phone ? { $or: [{ email }, { phoneNumber: phone }] } : { email },
+  ).select('+passwordHash');
 
   if (!user) {
     await writeAuditLog({
@@ -119,7 +132,7 @@ export async function loginUser(
       success: false,
       ip: meta?.ip,
       userAgent: meta?.userAgent,
-      metadata: { email, reason: 'not_found' },
+      metadata: { email: identifier, reason: 'not_found' },
     });
     throw new ApiError(401, GENERIC_AUTH_ERROR);
   }
@@ -135,6 +148,22 @@ export async function loginUser(
       metadata: { email, reason: 'bad_password' },
     });
     throw new ApiError(401, GENERIC_AUTH_ERROR);
+  }
+
+  // Legacy Admin role removed — block sign-in until Super Admin remaps the account.
+  if ((user.role as string) === 'admin') {
+    await writeAuditLog({
+      actorId: user._id,
+      action: 'auth.login.legacy_admin_blocked',
+      success: false,
+      ip: meta?.ip,
+      userAgent: meta?.userAgent,
+      metadata: { email, role: 'admin' },
+    });
+    throw new ApiError(
+      403,
+      'The Admin role has been removed. Contact the Super Admin to restore access.',
+    );
   }
 
   if (user.status === 'suspended') {

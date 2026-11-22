@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-label="DASI analytics classroom">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071428"/>
+      <stop offset="50%" stop-color="#0B1F4A"/>
+      <stop offset="100%" stop-color="#1565C0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#g)"/>
+  <rect x="220" y="260" width="520" height="320" rx="18" fill="#132a5c" opacity="0.9"/>
+  <rect x="250" y="290" width="460" height="40" rx="6" fill="#F5C518" opacity="0.85"/>
+  <rect x="250" y="360" width="380" height="24" rx="4" fill="#ffffff" opacity="0.35"/>
+  <rect x="250" y="410" width="420" height="24" rx="4" fill="#ffffff" opacity="0.25"/>
+  <rect x="250" y="460" width="300" height="24" rx="4" fill="#ffffff" opacity="0.2"/>
+  <rect x="820" y="260" width="880" height="520" rx="22" fill="#0f1b3d" opacity="0.92"/>
+  <rect x="860" y="320" width="240" height="160" rx="10" fill="#2E7D32" opacity="0.7"/>
+  <rect x="1140" y="320" width="240" height="160" rx="10" fill="#1565C0" opacity="0.75"/>
+  <rect x="1420" y="320" width="220" height="160" rx="10" fill="#F5C518" opacity="0.65"/>
+  <rect x="860" y="520" width="780" height="180" rx="12" fill="#ffffff" opacity="0.12"/>
+</svg>

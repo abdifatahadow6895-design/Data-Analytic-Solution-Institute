@@ -18,7 +18,10 @@ export const studentNav: NavSection[] = [
     title: 'Learn',
     items: [
       { label: 'Dashboard', path: '/student', icon: LayoutDashboard, status: 'ready' },
+      { label: 'Available Courses', path: '/student/catalog', icon: Library, status: 'ready' },
       { label: 'My Courses', path: '/student/courses', icon: BookOpen, status: 'ready' },
+      { label: 'Subscriptions', path: '/student/subscription', icon: ClipboardList, status: 'ready' },
+      { label: 'Payments', path: '/student/payments', icon: ClipboardCheck, status: 'ready' },
       { label: 'Live Sessions', path: '/student/live-sessions', icon: Video, status: 'ready' },
       { label: 'Assignments', path: '/student/assignments', icon: ClipboardList, status: 'ready' },
       { label: 'Exams & Quizzes', path: '/student/quizzes', icon: ClipboardCheck, status: 'ready' },

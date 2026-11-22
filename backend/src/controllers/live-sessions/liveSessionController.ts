@@ -42,7 +42,7 @@ export const listSessions = asyncHandler(async (req: AuthRequest, res: Response)
   const user = requireUser(req);
   let data;
 
-  if (user.role === 'admin' || user.role === 'super_admin') {
+  if (user.role === 'super_admin') {
     data = await listLiveSessionsForAdmin();
   } else if (user.role === 'teacher') {
     data = await listLiveSessionsForTeacher(user.id);

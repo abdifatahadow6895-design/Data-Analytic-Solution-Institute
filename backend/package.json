@@ -11,7 +11,8 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
-    "bootstrap:super-admin": "tsx src/scripts/bootstrapSuperAdmin.ts"
+    "bootstrap:super-admin": "tsx src/scripts/bootstrapSuperAdmin.ts",
+    "migrate:remove-admin-role": "tsx src/scripts/migrateRemoveAdminRole.ts"
   },
   "keywords": [
     "lms",

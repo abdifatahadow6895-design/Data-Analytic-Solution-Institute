@@ -22,37 +22,24 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', authorize('admin', 'super_admin', 'teacher', 'student'), listSessions);
-router.get(
-  '/form-options',
-  authorize('admin', 'super_admin'),
-  formOptions,
-);
-router.post(
-  '/',
-  authorize('admin', 'super_admin'),
-  validateBody(createLiveSessionSchema),
-  createSession,
-);
+router.get('/', authorize('super_admin', 'teacher', 'student'), listSessions);
+router.get('/form-options', authorize('super_admin'), formOptions);
+router.post('/', authorize('super_admin'), validateBody(createLiveSessionSchema), createSession);
 router.patch(
   '/:id',
-  authorize('admin', 'super_admin'),
+  authorize('super_admin'),
   validateBody(updateLiveSessionSchema),
   updateSession,
 );
-router.post('/:id/cancel', authorize('admin', 'super_admin'), cancelSession);
-router.delete('/:id', authorize('admin', 'super_admin'), removeSession);
-router.post(
-  '/:id/join',
-  authorize('admin', 'super_admin', 'teacher', 'student'),
-  joinSession,
-);
+router.post('/:id/cancel', authorize('super_admin'), cancelSession);
+router.delete('/:id', authorize('super_admin'), removeSession);
+router.post('/:id/join', authorize('super_admin', 'teacher', 'student'), joinSession);
 
-/** Minimal course helpers used by Live Session admin forms. */
-router.get('/meta/courses', authorize('admin', 'super_admin', 'teacher'), listCourseOptions);
+/** Course helpers used by Super Admin Live Session forms. */
+router.get('/meta/courses', authorize('super_admin', 'teacher'), listCourseOptions);
 router.post(
   '/meta/courses',
-  authorize('admin', 'super_admin'),
+  authorize('super_admin'),
   validateBody(createCourseSchema),
   createCourseHandler,
 );

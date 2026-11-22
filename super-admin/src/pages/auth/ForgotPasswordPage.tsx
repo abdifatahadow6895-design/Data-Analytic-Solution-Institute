@@ -5,8 +5,8 @@ import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
 import api from '@/services/api';
 
 /**
- * Admin/Super Admin forgot-password UI.
- * Uses the shared backend reset workflow. No public admin registration exists.
+ * Super Admin forgot-password UI.
+ * Uses the shared backend reset workflow. No public management registration exists.
  */
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -50,7 +50,7 @@ export function ForgotPasswordPage() {
         </div>
         <h1 className="mt-5 text-2xl font-bold text-white">Forgot Password</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Request a password reset for an existing Admin or Super Admin account. Email delivery is
+          Request a password reset for an existing Super Admin account. Email delivery is
           pending — development builds may expose a reset token.
         </p>
 
@@ -89,7 +89,7 @@ export function ForgotPasswordPage() {
         </form>
 
         <Link to="/auth/login" className="mt-6 block text-center text-sm font-medium text-slate-400 hover:text-white">
-          Back to admin login
+          Back to Super Admin login
         </Link>
       </div>
     </div>

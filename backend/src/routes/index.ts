@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import authRoutes from './auth/authRoutes';
+import courseRoutes from './courses/courseRoutes';
 import liveSessionRoutes from './live-sessions/liveSessionRoutes';
+import paymentRoutes from './payments/paymentRoutes';
 import superAdminRoutes from './super-admin/superAdminRoutes';
 
 const router = Router();
@@ -21,6 +23,8 @@ router.get(
 );
 
 router.use('/auth', authRoutes);
+router.use('/courses', courseRoutes);
+router.use('/payments', paymentRoutes);
 router.use('/live-sessions', liveSessionRoutes);
 router.use('/super-admin', superAdminRoutes);
 

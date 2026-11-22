@@ -12,6 +12,7 @@ import { SuccessStoriesPage } from '@/pages/public/SuccessStoriesPage';
 import { ContactPage } from '@/pages/public/ContactPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { RegisterAndPayPage } from '@/pages/auth/RegisterAndPayPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 
@@ -66,7 +67,7 @@ import { SupportPage as StudentSupportPage } from '@/pages/student/SupportPage';
  * - Student portal
  * - Teacher portal
  *
- * Admin / Super Admin live in the separate `super-admin/` application.
+ * Super Admin lives in the separate `super-admin/` application.
  */
 export function AppRouter() {
   return (
@@ -85,12 +86,13 @@ export function AppRouter() {
         </Route>
 
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register-and-pay" element={<RegisterAndPayPage />} />
+        <Route path="/register" element={<Navigate to="/register-and-pay" replace />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* Legacy aliases */}
         <Route path="/auth/login" element={<Navigate to="/login" replace />} />
-        <Route path="/auth/register" element={<Navigate to="/register" replace />} />
+        <Route path="/auth/register" element={<Navigate to="/register-and-pay" replace />} />
 
         <Route
           path="/teacher"

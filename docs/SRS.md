@@ -33,12 +33,11 @@ Authentication, M-Pesa payments, subscriptions, and role dashboards are **out of
 
 | Role | Canonical value | Description |
 |------|-----------------|-------------|
-| **SUPER_ADMIN** | `super_admin` | Highest platform authority. Manages administrators, roles/permissions, system monitoring, institution branding, and global settings. Separate frontend at `/super-admin/*`. |
-| **ADMIN** | `admin` | Operational institutional administrator. Manages teachers, students, courses, enrollments, payments, and day-to-day operations via `/admin/*`. Does **not** replace Super Admin. |
+| **SUPER_ADMIN** | `super_admin` | Sole management authority. Controls students, teachers, courses, pricing, payments, subscriptions, live sessions, branding, settings, monitoring and audit via the `super-admin/` app (`/super-admin/*`). |
 | **TEACHER** | `teacher` | Manages assigned courses, lessons, materials, live classes, and student communication |
-| **STUDENT** | `student` | Registers via course links, enrolls, pays for subscriptions, and accesses protected content |
+| **STUDENT** | `student` | Registers, enrolls, pays for subscriptions, and accesses protected content |
 
-Super Admin and Admin are **separate experiences** with separate layouts, navigation, and route namespaces. Backend authorization must enforce role boundaries.
+There is **no** `admin` role. Backend authorization must enforce role boundaries.
 
 ---
 

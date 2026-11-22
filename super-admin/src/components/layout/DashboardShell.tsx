@@ -13,10 +13,8 @@ interface DashboardShellProps {
 }
 
 const shellBg: Record<DashboardVariant, string> = {
-  /** Screenshot 4 — very dark navy analytics for Super Admin */
+  /** Very dark navy analytics for Super Admin */
   super_admin: 'bg-[#050914]',
-  /** Dark analytics workspace for Admin (same design language, institute ops) */
-  admin: 'bg-[#070b16]',
   teacher: 'bg-light-grey',
   student: 'bg-[#F4F7FB]',
 };
@@ -37,7 +35,7 @@ export function DashboardShell({ role, sections, title, variant }: DashboardShel
         <Topbar title={title} onMenuClick={() => setOpen(true)} variant={variant} />
         <main
           className={`flex-1 px-3.5 py-5 sm:px-5 lg:px-6 ${
-            variant === 'admin' || variant === 'super_admin' ? 'text-slate-100' : ''
+            variant === 'super_admin' ? 'text-slate-100' : ''
           }`}
         >
           <Outlet />

@@ -48,10 +48,10 @@ describe('Live Sessions access control', () => {
     status?: 'scheduled' | 'cancelled' | 'completed';
   }) {
     const admin = await createUser({
-      email: 'admin@dasi.test',
+      email: 'ops-sa@dasi.test',
       password: 'Password123!',
-      role: 'admin',
-      fullName: 'Admin User',
+      role: 'super_admin',
+      fullName: 'Super Admin User',
     });
     const teacher = await createUser({
       email: 'teacher@dasi.test',
@@ -81,11 +81,15 @@ describe('Live Sessions access control', () => {
     const course = await Course.create({
       title: 'Data Analytics Fundamentals',
       slug: 'data-analytics-fundamentals',
+      description: 'Fundamentals programme',
+      monthlyPriceKes: 3500,
       status: 'published',
     });
     const otherCourse = await Course.create({
       title: 'Python for Analysts',
       slug: 'python-for-analysts',
+      description: 'Python programme',
+      monthlyPriceKes: 4500,
       status: 'published',
     });
 
@@ -118,11 +122,11 @@ describe('Live Sessions access control', () => {
     };
   }
 
-  it('admin can create and list live sessions', async () => {
+  it('super admin can create and list live sessions', async () => {
     const admin = await createUser({
-      email: 'admin-create@dasi.test',
+      email: 'sa-create@dasi.test',
       password: 'Password123!',
-      role: 'admin',
+      role: 'super_admin',
     });
     const teacher = await createUser({
       email: 'teacher-create@dasi.test',
@@ -132,10 +136,12 @@ describe('Live Sessions access control', () => {
     const course = await Course.create({
       title: 'BI Reporting',
       slug: 'bi-reporting',
+      description: 'BI programme',
+      monthlyPriceKes: 4000,
       status: 'published',
     });
 
-    const token = accessTokenFor(admin._id.toString(), 'admin');
+    const token = accessTokenFor(admin._id.toString(), 'super_admin');
     const startsAt = new Date(Date.now() + 60 * 60 * 1000);
     const endsAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
 
@@ -296,12 +302,12 @@ describe('Live Sessions access control', () => {
     expect(res.status).toBe(403);
   });
 
-  it('admin can cancel and delete sessions', async () => {
+  it('super admin can cancel and delete sessions', async () => {
     const { admin, session } = await seedSession({
       startsAt: new Date(Date.now() + 3600000),
       endsAt: new Date(Date.now() + 7200000),
     });
-    const token = accessTokenFor(admin._id.toString(), 'admin');
+    const token = accessTokenFor(admin._id.toString(), 'super_admin');
 
     const cancelRes = await request(app)
       .post(`/api/live-sessions/${session._id.toString()}/cancel`)

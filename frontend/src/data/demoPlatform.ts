@@ -25,12 +25,6 @@ export interface DemoSubscription {
   renews: string;
 }
 
-export const DEMO_ADMINISTRATORS: DemoPerson[] = [
-  { id: 'a1', name: 'Amina Hassan', email: 'admin@dasi.example', status: 'active', joined: '2026-01-12' },
-  { id: 'a2', name: 'Daniel Kariuki', email: 'ops@dasi.example', status: 'active', joined: '2026-02-03' },
-  { id: 'a3', name: 'Grace Wanjiru', email: 'grace.w@dasi.example', status: 'pending', joined: '2026-03-18' },
-];
-
 export const DEMO_TEACHERS: DemoPerson[] = [
   { id: 't1', name: 'James Otieno', email: 'james.o@dasi.example', status: 'active', joined: '2026-01-20' },
   { id: 't2', name: 'Mary Njeri', email: 'mary.n@dasi.example', status: 'active', joined: '2026-02-11' },

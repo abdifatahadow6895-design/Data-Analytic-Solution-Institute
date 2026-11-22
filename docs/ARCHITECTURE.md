@@ -37,25 +37,13 @@ Canonical stored values (JWT / database):
 
 | Display | Value | Authority |
 |---------|-------|-----------|
-| **SUPER_ADMIN** | `super_admin` | Highest platform authority |
-| **ADMIN** | `admin` | Operational institutional management |
+| **SUPER_ADMIN** | `super_admin` | Sole management authority |
 | **TEACHER** | `teacher` | Authorized course teaching |
 | **STUDENT** | `student` | Learning, payments, subscriptions |
 
-### Super Admin vs Admin
+There is **no** `admin` role. All institutional management lives in the `super-admin/` application under `/super-admin/*`, protected by `authorize('super_admin')`.
 
-| Concern | Super Admin (`/super-admin/*`) | Admin (`/admin/*`) |
-|---------|--------------------------------|--------------------|
-| Purpose | Platform control plane | Day-to-day institutional ops |
-| Administrators | Create / govern Admin accounts | Does **not** manage Super Admin or Admin governance |
-| Roles & permissions | Owns role/permission policy | Operates within assigned permissions |
-| System monitoring | Full system health | Operational metrics / reports |
-| Branding | Institution-wide branding | Limited operational branding settings |
-| Courses / payments | Platform-wide oversight | Operational management |
-| Frontend | Separate layout + nav (`super_admin` variant) | Separate layout + nav (`admin` variant) |
-| Backend | `authorize('super_admin')` required | `authorize('admin')` (or explicit allow-lists) |
-
-**Critical:** Hiding Super Admin UI in the frontend is **not** security. Every Super Admin API must enforce `SUPER_ADMIN` on the backend.
+**Critical:** Hiding Super Admin UI in the frontend is **not** security. Every management API must enforce `super_admin` on the backend.
 
 ---
 
@@ -78,10 +66,9 @@ Canonical stored values (JWT / database):
 | `src/components/` | Shared reusable UI (`common`, `layout`, `ui`, `auth`, `dashboard`) |
 | `src/pages/public/` | Public marketing pages |
 | `src/pages/auth/` | Login / registration |
-| `src/pages/super-admin/` | **Separate** Super Admin experience |
-| `src/pages/admin/` | Operational Admin console |
 | `src/pages/teacher/` | Teacher workspace |
 | `src/pages/student/` | Student portal |
+| `super-admin/` app | Sole Super Admin management dashboard |
 | `src/features/` | Domain feature modules (auth, courses, payments, …) |
 | `src/hooks/` | Shared React hooks |
 | `src/services/` | API client and shared HTTP helpers |
@@ -94,24 +81,23 @@ Canonical stored values (JWT / database):
 
 | Role | Namespace | Home |
 |------|-----------|------|
-| Super Admin | `/super-admin/*` | `/super-admin/dashboard` |
-| Admin | `/admin/*` | `/admin` |
+| Super Admin | `/super-admin/*` (in `super-admin/` app) | `/super-admin/dashboard` |
 | Teacher | `/teacher/*` | `/teacher` |
 | Student | `/student/*` | `/student` |
 
 ### 3.4 Super Admin routes
 
 - `/super-admin/dashboard`
-- `/super-admin/administrators`
 - `/super-admin/teachers`
 - `/super-admin/students`
 - `/super-admin/courses`
 - `/super-admin/payments`
 - `/super-admin/subscriptions`
-- `/super-admin/branding`
+- `/super-admin/live-sessions`
+- `/super-admin/branding` → settings
 - `/super-admin/settings`
 - `/super-admin/reports`
-- `/super-admin/audit-logs`
+- `/super-admin/audit-logs` → monitoring
 - `/super-admin/roles`
 - `/super-admin/monitoring`
 

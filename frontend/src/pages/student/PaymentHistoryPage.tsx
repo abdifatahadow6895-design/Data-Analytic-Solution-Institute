@@ -1,26 +1,63 @@
+import { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { DemoBanner } from '@/components/ui/DemoBanner';
 import { DataTable, StatusBadge, type DataColumn } from '@/components/ui/DataTable';
-import { DEMO_PAYMENTS, type DemoPayment } from '@/data/demoPlatform';
+import { fetchStudentPayments, formatKes, type PaymentDto } from '@/services/billing';
 
-const columns: DataColumn<DemoPayment>[] = [
-  { key: 'course', header: 'Course', render: (r) => r.course },
-  { key: 'amount', header: 'Amount', render: (r) => r.amount },
-  { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-  { key: 'date', header: 'Date', render: (r) => r.date },
+const columns: DataColumn<PaymentDto>[] = [
+  {
+    key: 'course',
+    header: 'Course',
+    render: (r) => r.course?.title ?? '—',
+  },
+  {
+    key: 'amount',
+    header: 'Amount',
+    render: (r) => formatKes(r.amount),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (r) => <StatusBadge status={r.status} />,
+  },
+  {
+    key: 'mode',
+    header: 'Mode',
+    render: (r) => r.mode,
+  },
+  {
+    key: 'date',
+    header: 'Date',
+    render: (r) => new Date(r.createdAt).toLocaleString(),
+  },
 ];
 
 export function PaymentHistoryPage() {
+  const [rows, setRows] = useState<PaymentDto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setRows(await fetchStudentPayments());
+      } catch (err) {
+        setError(
+          isAxiosError(err)
+            ? (err.response?.data?.message as string) || 'Failed to load payment history'
+            : 'Failed to load payment history',
+        );
+      }
+    })();
+  }, []);
+
   return (
     <div>
       <PageHeader
-        title="Payment history"
-        description="Review previous M-Pesa transactions."
+        title="Payment History"
+        description="Your M-Pesa payment records for course subscriptions."
       />
-      <DemoBanner>
-        History rows are shared demonstration samples — not your personal live ledger.
-      </DemoBanner>
-      <DataTable columns={columns} rows={DEMO_PAYMENTS} rowKey={(r) => r.id} />
+      {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />
     </div>
   );
 }

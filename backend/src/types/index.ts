@@ -1,16 +1,15 @@
 import type { Request } from 'express';
 
 /**
- * Platform roles — SUPER_ADMIN is the highest authority and is distinct from ADMIN.
- * Canonical stored values: super_admin | admin | teacher | student
+ * Platform roles — Super Admin is the sole management authority.
+ * Canonical stored values: super_admin | teacher | student
  */
-export type UserRole = 'super_admin' | 'admin' | 'teacher' | 'student';
+export type UserRole = 'super_admin' | 'teacher' | 'student';
 
 export type UserStatus = 'active' | 'suspended';
 
 export const USER_ROLES = {
   SUPER_ADMIN: 'super_admin',
-  ADMIN: 'admin',
   TEACHER: 'teacher',
   STUDENT: 'student',
 } as const satisfies Record<string, UserRole>;
@@ -34,6 +33,7 @@ export interface AuthUserContext {
   id: string;
   fullName: string;
   email: string;
+  phoneNumber?: string;
   role: UserRole;
   status: UserStatus;
   isEmailVerified: boolean;

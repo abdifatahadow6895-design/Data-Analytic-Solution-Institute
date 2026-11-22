@@ -13,7 +13,7 @@
 
 | Entity | Purpose |
 |--------|---------|
-| **User** | Accounts for admin, teacher, and student roles |
+| **User** | Accounts for super_admin, teacher, and student roles |
 | **Course** | Learning program with independent monthly pricing |
 | **Enrollment** | Links a student to a course |
 | **Subscription** | Time-bound paid access for a student–course pair |
@@ -31,7 +31,7 @@
 ## 2. Relationship diagram
 
 ```
-User (admin | teacher | student)
+User (super_admin | teacher | student)
   │
   ├──< Enrollment >── Course
   │                      │
@@ -50,7 +50,7 @@ User (admin | teacher | student)
 
 ### Key relationship rules
 
-1. A **User** has exactly one role (`super_admin` | `admin` | `teacher` | `student`).
+1. A **User** has exactly one role (`super_admin` | `teacher` | `student`).
 2. A **Student** may have many **Enrollments** (multi-course).
 3. Each **Course** has its own monthly subscription price.
 4. A **Subscription** belongs to one student and one course.
@@ -67,7 +67,7 @@ User (admin | teacher | student)
 
 ### User
 - `fullName`, `email` (unique, normalized lowercase), `passwordHash` (select:false)
-- `role`: `super_admin` | `admin` | `teacher` | `student`
+- `role`: `super_admin` | `teacher` | `student`
 - `status`: `active` | `suspended`
 - `isEmailVerified`, `lastLoginAt`
 - `createdAt`, `updatedAt` (Mongoose timestamps)

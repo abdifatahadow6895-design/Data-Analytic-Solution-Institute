@@ -15,7 +15,7 @@ interface TopbarProps {
 export function Topbar({ title, onMenuClick, variant = 'student' }: TopbarProps) {
   const { session, signOut, isPreview, isAuthenticated } = useAuth();
   const user = session?.user;
-  const dark = variant === 'admin' || variant === 'super_admin';
+  const dark = variant === 'super_admin';
 
   return (
     <header

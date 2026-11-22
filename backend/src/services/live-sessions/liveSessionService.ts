@@ -186,7 +186,14 @@ export async function createCourse(input: {
   const course = await Course.create({
     title: input.title,
     slug,
-    description: input.description,
+    description: input.description || `${input.title} programme`,
+    contentOverview: input.description || '',
+    duration: 'Monthly access',
+    level: 'Beginner',
+    learningOutcomes: [],
+    topics: [],
+    monthlyPriceKes: 3500,
+    currency: 'KES',
     status: 'published',
   });
 
@@ -455,7 +462,7 @@ export async function joinLiveSession(
     }
   } else if (actor.role === 'student') {
     await assertStudentCanAccessCourse(actor.id, session.course);
-  } else if (actor.role === 'admin' || actor.role === 'super_admin') {
+  } else if (actor.role === 'super_admin') {
     // Staff may open meeting links for support / moderation
   } else {
     throw new ApiError(403, 'Forbidden');

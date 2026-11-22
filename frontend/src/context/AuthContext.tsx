@@ -28,12 +28,6 @@ const previewUsers: Record<UserRole, AuthUser> = {
     email: 'superadmin@dasi.ac.ke',
     role: 'super_admin',
   },
-  admin: {
-    id: 'preview-admin',
-    fullName: 'Amina Hassan',
-    email: 'admin@dasi.ac.ke',
-    role: 'admin',
-  },
   teacher: {
     id: 'preview-teacher',
     fullName: 'James Otieno',

@@ -15,17 +15,11 @@ const previews: { role: UserRole; label: string; path: string; blurb: string }[]
     role: 'super_admin',
     label: 'Preview Super Admin console',
     path: '/super-admin/dashboard',
-    blurb: 'DEV only — full management UI including elevated controls',
-  },
-  {
-    role: 'admin',
-    label: 'Preview Admin console',
-    path: '/super-admin/dashboard',
-    blurb: 'DEV only — same management app; elevated controls hidden',
+    blurb: 'DEV only — sole management dashboard for the institute',
   },
 ];
 
-const allowed: UserRole[] = ['admin', 'super_admin'];
+const allowed: UserRole[] = ['super_admin'];
 
 export function LoginPage() {
   const { isAuthenticated, isPreview, session, login, previewAs, signOut } = useAuth();
@@ -49,7 +43,7 @@ export function LoginPage() {
       if (!allowed.includes(user.role)) {
         await signOut();
         setError(
-          `Students and teachers must sign in on the main site (${PUBLIC_APP}/login).`,
+          `Teachers and students must sign in at the public app (${PUBLIC_APP}). Only Super Admin uses this portal.`,
         );
         return;
       }
@@ -59,7 +53,7 @@ export function LoginPage() {
         const status = err.response?.status;
         const message = (err.response?.data as { message?: string } | undefined)?.message;
         if (status === 403) {
-          setError(message ?? 'Account is suspended.');
+          setError(message ?? 'Account is suspended or not allowed to sign in here.');
         } else if (status === 429) {
           setError('Too many login attempts. Please try again later.');
         } else {
@@ -74,50 +68,38 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050914] px-6 py-12">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -left-20 top-10 h-72 w-72 rounded-full bg-violet-600/25 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl"
-      />
-
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 bg-[#0b1224]/95 p-8 shadow-2xl shadow-violet-900/30 backdrop-blur">
-        <div className="flex justify-center">
-          <InstitutionalLogo size="lg" variant="mark" inverted />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-[#070d1a] via-[#0B1F4A] to-[#132a5c] px-6 py-12">
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-white/95 p-8 shadow-2xl">
+        <div className="mb-6 flex justify-center">
+          <InstitutionalLogo size="lg" variant="mark" />
         </div>
-        <div className="mt-4 flex justify-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-200">
-            <Shield size={12} /> Secure admin access
-          </span>
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#0B1F4A]/15 bg-[#F4F7FB] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#0B1F4A]">
+          <Shield size={12} /> Super Admin access
         </div>
-        <h1 className="mt-5 text-center text-2xl font-bold text-white">Management Login</h1>
-        <p className="mt-2 text-center text-sm text-slate-400">
-          {APP_NAME} Super Admin console. Admin and Super Admin sign in here. There is no public
-          registration for these roles.
+        <h1 className="text-2xl font-bold text-navy">Super Admin Login</h1>
+        <p className="mt-2 text-sm text-navy/60">
+          {APP_NAME} — the sole management dashboard for the institute. {APP_SLOGAN}
         </p>
-        <p className="mt-1 text-center text-xs text-slate-500">{APP_SLOGAN}</p>
 
-        <form className="mt-8 space-y-4" onSubmit={onSubmit}>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Email address
+        <form className="mt-7 space-y-4" onSubmit={onSubmit}>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Email
             <input
-              className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+              className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm outline-none transition focus:border-violet focus:ring-2 focus:ring-violet/20"
               type="email"
+              placeholder="superadmin@dasi.ac.ke"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoComplete="email"
+              autoComplete="username"
             />
           </label>
 
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
             Password
             <div className="relative mt-1.5">
               <input
-                className="w-full rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5 pr-11 text-sm text-white outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                className="w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 pr-11 text-sm outline-none transition focus:border-violet focus:ring-2 focus:ring-violet/20"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -126,7 +108,7 @@ export function LoginPage() {
               />
               <button
                 type="button"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-navy/45 hover:text-navy"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
@@ -136,16 +118,13 @@ export function LoginPage() {
           </label>
 
           <div className="flex justify-end">
-            <Link
-              to="/auth/forgot-password"
-              className="text-xs font-semibold text-violet-300 hover:underline"
-            >
+            <Link to="/auth/forgot-password" className="text-xs font-semibold text-violet hover:underline">
               Forgot Password?
             </Link>
           </div>
 
           {error ? (
-            <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
               {error}
             </p>
           ) : null}
@@ -153,15 +132,15 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-900/40 disabled:opacity-60"
+            className="w-full rounded-xl bg-gradient-to-r from-[#0B1F4A] to-[#1565C0] px-4 py-3 text-sm font-semibold text-white shadow-md disabled:opacity-60"
           >
-            {loading ? 'Signing in…' : 'Sign In Securely'}
+            {loading ? 'Signing in…' : 'Sign In'}
           </button>
         </form>
 
         {import.meta.env.DEV ? (
-          <div className="mt-8 border-t border-white/10 pt-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+          <div className="mt-8 border-t border-navy/10 pt-6">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
               Development preview only
             </p>
             <div className="mt-3 space-y-2">
@@ -173,25 +152,22 @@ export function LoginPage() {
                     previewAs(item.role);
                     navigate(item.path);
                   }}
-                  className="flex w-full flex-col rounded-lg border border-dashed border-amber-400/40 bg-amber-400/10 px-4 py-3 text-left"
+                  className="flex w-full flex-col rounded-lg border border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-left"
                 >
-                  <span className="text-sm font-semibold text-white">{item.label}</span>
-                  <span className="mt-0.5 text-xs text-slate-400">{item.blurb}</span>
+                  <span className="text-sm font-semibold text-navy">{item.label}</span>
+                  <span className="mt-0.5 text-xs text-navy/50">{item.blurb}</span>
                 </button>
               ))}
             </div>
           </div>
         ) : null}
 
-        <a
-          href={`${PUBLIC_APP}/login`}
-          className="mt-6 block text-center text-sm font-medium text-slate-400 hover:text-white"
-        >
-          Student / Teacher login →
-        </a>
-        <a href={PUBLIC_APP} className="mt-2 block text-center text-sm font-medium text-slate-500 hover:text-white">
-          Back to public website
-        </a>
+        <p className="mt-6 text-center text-sm text-navy/55">
+          Student or teacher?{' '}
+          <a href={`${PUBLIC_APP}/login`} className="font-semibold text-violet hover:underline">
+            Public app login
+          </a>
+        </p>
       </div>
     </div>
   );

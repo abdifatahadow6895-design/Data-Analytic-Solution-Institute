@@ -1,6 +1,8 @@
-# DASI LMS — Super Admin / Admin frontend
+# DASI LMS — Super Admin frontend
 
-Separate administrative UI only. Uses the **root** `backend/` API (`http://localhost:5000/api`).
+Sole management UI for the institute. Uses the **root** `backend/` API (`http://localhost:5000/api`).
+
+Only the `super_admin` role may sign in here.
 
 ## Start
 
@@ -11,5 +13,4 @@ cd ../super-admin && npm install && npm run dev
 
 Open http://localhost:5175/auth/login
 
-- Super Admin: `/super-admin/*`
-- Admin: `/admin/*`
+- Super Admin console: `/super-admin/*`

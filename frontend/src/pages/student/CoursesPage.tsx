@@ -1,44 +1,99 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { DemoBanner } from '@/components/ui/DemoBanner';
 import { Badge } from '@/components/ui/Badge';
-import { ProgressRing } from '@/components/charts/SimpleCharts';
-import { DEMO_ENROLLMENTS } from '@/data/demoLearning';
-import { publicCourseUrl } from '@/utils/apps';
+import {
+  fetchStudentBillingDashboard,
+  formatKes,
+  type StudentBillingDashboard,
+} from '@/services/billing';
 
 export function CoursesPage() {
+  const [data, setData] = useState<StudentBillingDashboard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setData(await fetchStudentBillingDashboard());
+      } catch (err) {
+        setError(
+          isAxiosError(err)
+            ? (err.response?.data?.message as string) || 'Failed to load courses'
+            : 'Failed to load courses',
+        );
+      }
+    })();
+  }, []);
+
+  const paid = data?.courses.filter((c) => c.access.allowed) ?? [];
+  const awaiting = data?.courses.filter((c) => !c.access.allowed) ?? [];
+
   return (
     <div>
       <PageHeader
-        title="My courses"
-        description="Courses linked to your demonstration student enrolments."
-      />
-      <DemoBanner>
-        These enrolments are demonstration samples. They are not loaded from live subscription
-        records yet.
-      </DemoBanner>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {DEMO_ENROLLMENTS.map((course) => (
-          <article
-            key={course.slug}
-            className="flex flex-col rounded-2xl border border-navy/8 bg-white p-5 shadow-sm"
+        title="My Courses"
+        description="Paid courses unlock lessons and materials. Unpaid courses stay locked until M-Pesa payment succeeds."
+        actions={
+          <Link
+            to="/student/catalog"
+            className="rounded-md bg-gold px-3 py-2 text-xs font-semibold text-navy"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <Badge>{course.level}</Badge>
-                <h2 className="mt-3 text-lg font-semibold text-navy">{course.title}</h2>
-                <p className="mt-2 text-xs text-navy/50">Next lesson: {course.nextLesson}</p>
-              </div>
-              <ProgressRing percent={course.progress} />
-            </div>
-            <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-              <Badge variant={course.status === 'active' ? 'teal' : 'warning'}>{course.status}</Badge>
-              <a
-                href={publicCourseUrl(course.slug)}
-                className="text-sm font-semibold text-royal hover:underline"
-              >
-                Open details
-              </a>
-            </div>
+            Browse catalogue
+          </Link>
+        }
+      />
+      {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
+
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-navy/60">
+        Paid / active access ({paid.length})
+      </h2>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        {paid.map(({ course, access }) => (
+          <article key={course.id} className="rounded-2xl border border-teal/20 bg-white p-5 shadow-sm">
+            <Badge variant="teal">Active access</Badge>
+            <h3 className="mt-3 text-lg font-semibold text-navy">{course.title}</h3>
+            <p className="mt-2 text-sm text-navy/60">{course.description}</p>
+            {access.expiresAt ? (
+              <p className="mt-2 text-xs text-navy/50">
+                Expires {new Date(access.expiresAt).toLocaleDateString()}
+              </p>
+            ) : null}
+            <Link
+              to={`/student/lessons?courseId=${course.id}`}
+              className="mt-4 inline-block text-sm font-semibold text-royal hover:underline"
+            >
+              Open lessons →
+            </Link>
+          </article>
+        ))}
+        {paid.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-navy/15 px-4 py-6 text-sm text-navy/50 md:col-span-2">
+            No paid courses yet. Choose a course and complete M-Pesa payment to unlock materials.
+          </p>
+        ) : null}
+      </div>
+
+      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-navy/60">
+        Awaiting payment ({awaiting.length})
+      </h2>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        {awaiting.map(({ course, access }) => (
+          <article key={course.id} className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+            <Badge variant="warning">Payment required</Badge>
+            <h3 className="mt-3 text-lg font-semibold text-navy">{course.title}</h3>
+            <p className="mt-2 text-sm text-navy/60">{course.description}</p>
+            <p className="mt-2 text-sm font-semibold text-navy">
+              {formatKes(course.monthlyPriceKes)} / month
+            </p>
+            <p className="mt-2 text-xs text-amber-800">{access.reason}</p>
+            <Link
+              to={`/student/payments?courseId=${course.id}`}
+              className="mt-4 inline-flex rounded-md bg-gradient-to-r from-violet to-royal px-3 py-2 text-xs font-semibold text-white"
+            >
+              Pay to unlock
+            </Link>
           </article>
         ))}
       </div>

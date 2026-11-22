@@ -9,6 +9,8 @@ export type SubscriptionStatus = 'active' | 'pending' | 'unpaid' | 'expired';
 export interface ISubscription {
   student: Types.ObjectId;
   course: Types.ObjectId;
+  /** Most recent successful payment that activated/renewed this subscription */
+  payment?: Types.ObjectId;
   status: SubscriptionStatus;
   startsAt: Date;
   expiresAt: Date;
@@ -30,6 +32,11 @@ const subscriptionSchema = new Schema<ISubscriptionDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Course',
       required: true,
+      index: true,
+    },
+    payment: {
+      type: Schema.Types.ObjectId,
+      ref: 'Payment',
       index: true,
     },
     status: {

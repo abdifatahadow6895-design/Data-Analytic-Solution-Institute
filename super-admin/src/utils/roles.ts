@@ -4,8 +4,6 @@ import type { UserRole } from '@/types';
 export function roleHomePath(role: UserRole): string {
   switch (role) {
     case 'super_admin':
-    case 'admin':
-      // Consolidated management console — Admin operations live under Super Admin UI.
       return '/super-admin/dashboard';
     case 'teacher':
       return '/teacher';
@@ -20,7 +18,6 @@ export function roleHomePath(role: UserRole): string {
 
 export const ROLE_DISPLAY_LABEL: Record<UserRole, string> = {
   super_admin: 'SUPER_ADMIN',
-  admin: 'ADMIN',
   teacher: 'TEACHER',
   student: 'STUDENT',
 };

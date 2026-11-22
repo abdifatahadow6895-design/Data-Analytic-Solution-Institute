@@ -94,7 +94,7 @@ export function StatusBadge({ status }: { status: string }) {
       ? 'teal'
       : status === 'pending' || status === 'scheduled'
         ? 'warning'
-        : status === 'suspended' || status === 'failed' || status === 'expired'
+        : status === 'suspended' || status === 'failed' || status === 'expired' || status === 'rejected'
           ? 'navy'
           : 'muted';
   return <Badge variant={variant}>{status}</Badge>;

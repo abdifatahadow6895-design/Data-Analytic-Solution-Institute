@@ -97,21 +97,7 @@ describe('Authentication and Super Admin authorization', () => {
     expect(res.body.data.stats.superAdmins).toBeGreaterThanOrEqual(1);
   });
 
-  it('5. Admin token receives 403 on Super Admin API', async () => {
-    const user = await createUser({
-      email: 'admin@example.com',
-      password: 'Password123!',
-      role: 'admin',
-    });
-    const token = accessTokenFor(user._id.toString(), 'admin');
-
-    const res = await request(app)
-      .get('/api/super-admin/dashboard')
-      .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBe(403);
-  });
-
-  it('6. Teacher token receives 403 on Super Admin API', async () => {
+  it('5. Teacher token receives 403 on Super Admin API (management is Super Admin only)', async () => {
     const user = await createUser({
       email: 'teacher@example.com',
       password: 'Password123!',
@@ -175,7 +161,7 @@ describe('Authentication and Super Admin authorization', () => {
     expect(created).toBeNull();
   });
 
-  it('10. public users cannot register as Admin', async () => {
+  it('10. public users cannot escalate via role field (legacy admin or super_admin)', async () => {
     const res = await request(app).post('/api/auth/register').send({
       fullName: 'Attacker Admin',
       email: 'attacker-admin@example.com',

@@ -19,7 +19,6 @@ import {
   DEMO_PAYMENTS,
   DEMO_STUDENTS,
   DEMO_TEACHERS,
-  DEMO_ADMINISTRATORS,
 } from '@/data/demoPlatform';
 import { DEMO_COURSES } from '@/data/demoCourses';
 import {
@@ -30,7 +29,6 @@ import {
 
 interface LiveStats {
   totalUsers: number;
-  administrators: number;
   teachers: number;
   students: number;
   suspendedAccounts: number;
@@ -112,12 +110,11 @@ export function SuperAdminDashboardPage() {
     };
   }, [isAuthenticated, isPreview]);
 
-  const adminCount = liveStats?.administrators ?? DEMO_ADMINISTRATORS.length;
   const teacherCount = liveStats?.teachers ?? DEMO_TEACHERS.length;
   const studentCount = liveStats?.students ?? DEMO_STUDENTS.length;
+  const superAdminCount = liveStats?.superAdmins ?? 1;
   const userCount =
-    liveStats?.totalUsers ??
-    DEMO_ADMINISTRATORS.length + DEMO_TEACHERS.length + DEMO_STUDENTS.length + 1;
+    liveStats?.totalUsers ?? DEMO_TEACHERS.length + DEMO_STUDENTS.length + superAdminCount;
   const demoRevenue =
     DEMO_PAYMENTS.filter((p) => p.status === 'success').length * 4000;
 
@@ -131,15 +128,12 @@ export function SuperAdminDashboardPage() {
             </p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Super Admin dashboard</h1>
             <p className="mt-2 max-w-2xl text-sm text-white/75">
-              Higher privilege than Admin — users, roles, revenue, system health and institution-wide
-              oversight.
+              Sole management authority — users, courses, payments, subscriptions, live sessions and
+              institution-wide oversight.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="warning">SUPER_ADMIN</Badge>
-            <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-xs font-semibold">
-              Above Admin
-            </span>
           </div>
         </div>
         {/* Educational illustration — no human photos */}
@@ -190,7 +184,7 @@ export function SuperAdminDashboardPage() {
             segments={[
               { label: 'Students', value: studentCount, color: '#22D3EE' },
               { label: 'Teachers', value: teacherCount, color: '#8B5CF6' },
-              { label: 'Admins', value: adminCount, color: '#F97316' },
+              { label: 'Super Admins', value: superAdminCount, color: '#F5C518' },
             ]}
           />
         </section>

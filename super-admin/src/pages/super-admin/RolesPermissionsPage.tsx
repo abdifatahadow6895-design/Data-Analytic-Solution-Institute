@@ -5,19 +5,16 @@ import { Badge } from '@/components/ui/Badge';
 const roles = [
   {
     role: 'SUPER_ADMIN',
-    access: 'Platform control plane — administrators, roles, branding, monitoring, audit',
-  },
-  {
-    role: 'ADMIN',
-    access: 'Operational institutional management — teachers, students, courses, enrollments',
+    access:
+      'Sole management authority — students, teachers, courses, pricing, payments, subscriptions, live sessions, branding, settings, monitoring and audit.',
   },
   {
     role: 'TEACHER',
-    access: 'Authorized courses only — materials, lessons, live classes, assignments',
+    access: 'Assigned teaching activities — materials, lessons, live classes and academic tasks for permitted courses.',
   },
   {
     role: 'STUDENT',
-    access: 'Learning portal — enrolments, subscriptions, content, messaging',
+    access: 'Own account and paid courses — enrolled content, subscriptions, live sessions and learning progress.',
   },
 ] as const;
 
@@ -26,7 +23,7 @@ export function RolesPermissionsPage() {
     <div>
       <PageHeader
         title="Role and permission management"
-        description="Define and assign platform roles and permission policies."
+        description="Platform roles: Super Admin, Teacher and Student. There is no Admin role."
       />
       <DemoBanner>
         Coarse role model is enforced in backend JWT authorization. Fine-grained permission

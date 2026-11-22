@@ -92,10 +92,10 @@ export function PublicNavbar({ variant = 'solid' }: PublicNavbarProps) {
             Sign in
           </Link>
           <Link
-            to="/register"
+            to="/register-and-pay"
             className="rounded-md bg-gold px-4 py-2 text-sm font-semibold text-navy shadow-sm transition hover:brightness-105"
           >
-            Get started
+            Register Now
           </Link>
         </div>
 
@@ -141,11 +141,11 @@ export function PublicNavbar({ variant = 'solid' }: PublicNavbarProps) {
               Sign in
             </Link>
             <Link
-              to="/register"
+              to="/register-and-pay"
               onClick={() => setOpen(false)}
               className="mt-1 rounded-md bg-gold px-3 py-2 text-center text-sm font-semibold text-navy"
             >
-              Get started
+              Register Now
             </Link>
           </div>
         </div>

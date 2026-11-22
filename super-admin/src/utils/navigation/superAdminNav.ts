@@ -15,9 +15,8 @@ import type { NavSection } from '@/types/navigation';
 import type { UserRole } from '@/types';
 
 /**
- * Single management console navigation inside `super-admin/`.
- * Operational items are available to both `admin` and `super_admin`.
- * Elevated control items are restricted to `super_admin`.
+ * Sole management console navigation inside `super-admin/`.
+ * All items are for the Super Admin role.
  */
 export const superAdminNav: NavSection[] = [
   {
@@ -56,7 +55,7 @@ export const superAdminNav: NavSection[] = [
   },
 ];
 
-/** Filter nav sections for the signed-in management role. */
+/** Filter nav sections for the signed-in Super Admin. */
 export function filterManagementNav(role: UserRole): NavSection[] {
   return superAdminNav
     .map((section) => ({

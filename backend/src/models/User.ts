@@ -4,6 +4,8 @@ import type { UserRole, UserStatus } from '../types';
 export interface IUser {
   fullName: string;
   email: string;
+  /** Normalized Kenyan mobile e.g. 2547XXXXXXXX — optional unique */
+  phoneNumber?: string;
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
@@ -18,6 +20,7 @@ export interface IUserDocument extends IUser, Document {
     id: string;
     fullName: string;
     email: string;
+    phoneNumber?: string;
     role: UserRole;
     status: UserStatus;
     isEmailVerified: boolean;
@@ -45,6 +48,13 @@ const userSchema = new Schema<IUserDocument>(
       maxlength: [254, 'Email is too long'],
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Invalid email format'],
     },
+    phoneNumber: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+      maxlength: [15, 'Phone number is too long'],
+    },
     passwordHash: {
       type: String,
       required: [true, 'Password hash is required'],
@@ -52,7 +62,7 @@ const userSchema = new Schema<IUserDocument>(
     },
     role: {
       type: String,
-      enum: ['super_admin', 'admin', 'teacher', 'student'],
+      enum: ['super_admin', 'teacher', 'student'],
       required: true,
       index: true,
     },
@@ -83,6 +93,7 @@ userSchema.methods.toSafeObject = function toSafeObject(this: IUserDocument) {
     id: this._id.toString(),
     fullName: this.fullName,
     email: this.email,
+    phoneNumber: this.phoneNumber,
     role: this.role,
     status: this.status,
     isEmailVerified: this.isEmailVerified,

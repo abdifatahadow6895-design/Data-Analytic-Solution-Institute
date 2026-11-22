@@ -4,7 +4,7 @@ import type { NavSection } from '@/types/navigation';
 import type { UserRole } from '@/types';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
 
-export type DashboardVariant = 'super_admin' | 'admin' | 'teacher' | 'student';
+export type DashboardVariant = 'super_admin' | 'teacher' | 'student';
 
 interface SidebarProps {
   sections: NavSection[];
@@ -33,14 +33,6 @@ const variantStyles: Record<
     active: 'bg-gold text-navy font-semibold',
     border: 'border-white/10',
   },
-  admin: {
-    shell: 'bg-[#050914] text-white',
-    brand: 'text-violet-300',
-    section: 'text-white/40',
-    link: 'text-white/70 hover:bg-white/8 hover:text-white',
-    active: 'bg-gradient-to-r from-violet-600 to-blue-600 text-white font-semibold',
-    border: 'border-white/10',
-  },
   teacher: {
     shell: 'bg-[#132445] text-white',
     brand: 'text-gold',
@@ -61,7 +53,6 @@ const variantStyles: Record<
 
 const roleLabel: Record<UserRole, string> = {
   super_admin: 'Super Admin Control',
-  admin: 'Admin Console',
   teacher: 'Teacher Workspace',
   student: 'Student Portal',
 };

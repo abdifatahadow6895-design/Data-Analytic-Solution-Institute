@@ -1,47 +1,70 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { DemoBanner } from '@/components/ui/DemoBanner';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { DataTable, StatusBadge, type DataColumn } from '@/components/ui/DataTable';
-import { DEMO_SUBSCRIPTIONS, type DemoSubscription } from '@/data/demoPlatform';
+import { fetchAdminSubscriptions, type AdminSubscriptionDto } from '@/services/billing';
 
 export function SubscriptionsPage() {
+  const [rows, setRows] = useState<AdminSubscriptionDto[]>([]);
   const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const rows = useMemo(() => {
+  useEffect(() => {
+    void (async () => {
+      try {
+        setRows(await fetchAdminSubscriptions());
+      } catch (err) {
+        setError(
+          isAxiosError(err)
+            ? (err.response?.data?.message as string) || 'Failed to load subscriptions'
+            : 'Failed to load subscriptions',
+        );
+      }
+    })();
+  }, []);
+
+  const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return DEMO_SUBSCRIPTIONS.filter(
+    return rows.filter(
       (s) =>
         !q ||
-        s.student.toLowerCase().includes(q) ||
-        s.course.toLowerCase().includes(q) ||
+        s.student?.fullName.toLowerCase().includes(q) ||
+        s.course?.title.toLowerCase().includes(q) ||
         s.status.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [rows, query]);
 
-  const columns: DataColumn<DemoSubscription>[] = [
-    { key: 'student', header: 'Student', render: (r) => r.student },
-    { key: 'course', header: 'Course', render: (r) => r.course },
+  const columns: DataColumn<AdminSubscriptionDto>[] = [
+    { key: 'student', header: 'Student', render: (r) => r.student?.fullName ?? '—' },
+    { key: 'course', header: 'Course', render: (r) => r.course?.title ?? '—' },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    { key: 'renews', header: 'Renews', render: (r) => r.renews },
+    {
+      key: 'starts',
+      header: 'Starts',
+      render: (r) => new Date(r.startsAt).toLocaleDateString(),
+    },
+    {
+      key: 'expires',
+      header: 'Expires',
+      render: (r) => new Date(r.expiresAt).toLocaleDateString(),
+    },
   ];
 
   return (
     <div>
       <PageHeader
-        title="Subscription management"
-        description="Oversee subscription states across all courses and students."
+        title="Subscriptions"
+        description="Active, pending, unpaid and expired course subscriptions across the institute."
       />
-      <DemoBanner>
-        Subscription table uses demonstration records. Activation after M-Pesa success is not live.
-      </DemoBanner>
+      {error ? <p className="mb-3 text-sm text-red-300">{error}</p> : null}
       <SearchInput
         value={query}
         onChange={setQuery}
         placeholder="Search subscriptions…"
         className="mb-4 sm:max-w-sm"
       />
-      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />
+      <DataTable columns={columns} rows={filtered} rowKey={(r) => r.id} tone="dark" />
     </div>
   );
 }

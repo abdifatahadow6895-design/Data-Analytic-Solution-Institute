@@ -14,9 +14,10 @@ export const registerStudentSchema = z
   })
   .strict();
 
+/** Login accepts email or Kenyan phone number. */
 export const loginSchema = z
   .object({
-    email: z.string().trim().email().max(254),
+    email: z.string().trim().min(3).max(254),
     password: z.string().min(1, 'Password is required').max(128),
   })
   .strict();

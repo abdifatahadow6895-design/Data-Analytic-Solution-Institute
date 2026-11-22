@@ -5,16 +5,16 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { writeAuditLog } from '../../services/audit/auditService';
 
 /**
- * Minimal Super Admin dashboard stats from available User data only.
+ * Super Admin dashboard stats from available User data.
  * Does not invent payments/courses metrics that do not exist yet.
  */
 export const getDashboard = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const [totalUsers, administrators, teachers, students, suspended] = await Promise.all([
+  const [totalUsers, teachers, students, suspended, superAdmins] = await Promise.all([
     User.countDocuments({}),
-    User.countDocuments({ role: 'admin' }),
     User.countDocuments({ role: 'teacher' }),
     User.countDocuments({ role: 'student' }),
     User.countDocuments({ status: 'suspended' }),
+    User.countDocuments({ role: 'super_admin' }),
   ]);
 
   await writeAuditLog({
@@ -32,11 +32,10 @@ export const getDashboard = asyncHandler(async (req: AuthRequest, res: Response)
     data: {
       stats: {
         totalUsers,
-        administrators,
         teachers,
         students,
         suspendedAccounts: suspended,
-        superAdmins: await User.countDocuments({ role: 'super_admin' }),
+        superAdmins,
       },
       generatedAt: new Date().toISOString(),
     },

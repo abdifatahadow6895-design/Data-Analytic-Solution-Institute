@@ -50,7 +50,7 @@ export function LoginPage() {
       if (!allowed.includes(user.role)) {
         await signOut();
         setError(
-          `Admin and Super Admin must sign in at the administrative app (${SUPER_ADMIN_APP}).`,
+          `Super Admin must sign in at the management app (${SUPER_ADMIN_APP}).`,
         );
         return;
       }
@@ -91,8 +91,8 @@ export function LoginPage() {
             <InstitutionalLogo size="md" variant="lockup" inverted linkToHome />
             <h2 className="mt-8 text-3xl font-bold leading-tight">Welcome back to DASI</h2>
             <p className="mt-3 text-sm leading-relaxed text-white/75">
-              Sign in to your private student or teacher workspace. Administrators use the separate
-              Super Admin application.
+              Sign in to your private student or teacher workspace. Institute management uses the
+              separate Super Admin application.
             </p>
           </div>
           <EducationalIllustration scene="analytics" className="mx-auto mt-8 h-40 w-auto" />
@@ -105,19 +105,20 @@ export function LoginPage() {
           </div>
           <h1 className="text-2xl font-bold text-navy">Student Login</h1>
           <p className="mt-2 text-sm text-navy/60">
-            Teachers may also sign in here. Admin / Super Admin use the admin portal.
+            Teachers may also sign in here. Super Admin uses the management portal.
           </p>
 
           <form className="mt-7 space-y-4" onSubmit={onSubmit}>
             <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-              Email address
+              Email or phone number
               <input
                 className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm outline-none transition focus:border-violet focus:ring-2 focus:ring-violet/20"
-                type="email"
+                type="text"
+                placeholder="you@gmail.com or 07XXXXXXXX"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                autoComplete="email"
+                autoComplete="username"
               />
             </label>
 
@@ -190,14 +191,14 @@ export function LoginPage() {
 
           <p className="mt-6 text-center text-sm text-navy/55">
             Need an account?{' '}
-            <Link to="/register" className="font-semibold text-violet hover:underline">
+            <Link to="/register-and-pay" className="font-semibold text-violet hover:underline">
               Create Student Account
             </Link>
           </p>
           <p className="mt-3 text-center text-sm text-navy/50">
-            Administrator?{' '}
+            Super Admin?{' '}
             <a href={`${SUPER_ADMIN_APP}/auth/login`} className="font-semibold text-violet hover:underline">
-              Open admin portal
+              Open Super Admin portal
             </a>
           </p>
           <Link to="/" className="mt-3 block text-center text-sm font-medium text-navy/50 hover:text-navy">

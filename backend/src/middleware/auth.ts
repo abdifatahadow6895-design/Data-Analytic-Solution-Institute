@@ -51,6 +51,7 @@ export async function authenticate(
       id: user._id.toString(),
       fullName: user.fullName,
       email: user.email,
+      phoneNumber: user.phoneNumber,
       role: user.role,
       status: user.status,
       isEmailVerified: user.isEmailVerified,

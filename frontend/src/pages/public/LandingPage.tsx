@@ -69,27 +69,27 @@ const stats = [
 const faqs = [
   {
     q: 'How do I register as a student?',
-    a: 'Use Get Started to create a student account. Teachers and administrators are provisioned by authorised staff.',
+    a: 'Use Register Now to create your account, select a course, and pay with M-Pesa. Existing students can sign in from Student Login without re-registering.',
   },
   {
     q: 'How are course fees structured?',
-    a: 'Programmes are designed with independent monthly subscriptions. Fees shown in the demonstration catalogue are samples pending operational confirmation.',
+    a: 'Each course has its own configurable monthly subscription price, managed by Super Admin. Paying for one course does not unlock others.',
   },
   {
     q: 'Do you support monthly subscriptions?',
-    a: 'Yes — each course is planned with monthly access. Subscription activation and expiry enforcement connect as payment modules go live.',
+    a: 'Yes — each course uses an independent monthly subscription with expiry and renewal. Access ends when the subscription expires until you renew.',
   },
   {
     q: 'Is M-Pesa payment live?',
-    a: 'The student payment interface is available for demonstration. Live M-Pesa settlement requires production credentials and callbacks.',
+    a: 'Pay via M-Pesa Send Money and submit your transaction reference. Until Daraja credentials are configured, an authorised administrator verifies payments manually.',
   },
   {
     q: 'How do live classes work?',
-    a: 'Teachers schedule sessions (for example Google Meet). Students join from the student portal when live-class modules are enabled.',
+    a: 'Teachers schedule sessions (for example Google Meet). Students with an active paid subscription join from the student portal.',
   },
   {
     q: 'How long do I keep course access?',
-    a: 'Access follows the active subscription window for each course. Exact policy will be published with production billing.',
+    a: 'Access follows the active, verified subscription window for each course you have paid for.',
   },
   {
     q: 'Will I receive a certificate?',
@@ -97,7 +97,7 @@ const faqs = [
   },
   {
     q: 'Where do I find learning materials?',
-    a: 'PDFs, recorded lessons and resources appear in the student portal for enrolled courses once content modules are connected.',
+    a: 'PDFs, recorded lessons and resources appear in the student portal for courses with an active verified subscription.',
   },
 ] as const;
 
@@ -127,38 +127,49 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Hero — matches institutional navy/gold reference; no human photographs */}
+      {/* Hero — video background with readable overlay */}
       <section className="relative min-h-[100svh] overflow-hidden bg-[#071428]">
+        <video
+          className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster="/videos/dasi-hero-poster.svg"
+          aria-hidden
+        >
+          <source src="/videos/dasi-hero-analytics.mp4" type="video/mp4" />
+        </video>
         <div
           aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(21,101,192,0.35),transparent_55%),radial-gradient(ellipse_at_20%_80%,rgba(124,58,237,0.18),transparent_50%),linear-gradient(105deg,#071428_0%,#0b1f4a_45%,#132a5c_100%)]"
+          className="absolute inset-0 bg-[linear-gradient(105deg,rgba(7,20,40,0.82)_0%,rgba(11,31,74,0.72)_55%,rgba(7,20,40,0.78)_100%)] motion-reduce:bg-[#0B1F4A]"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.12]"
+          className="pointer-events-none absolute inset-0 hidden opacity-[0.14] motion-reduce:block"
           style={{
             backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
+              'radial-gradient(ellipse at 70% 40%, rgba(21,101,192,0.35), transparent 55%), linear-gradient(105deg,#071428 0%,#0b1f4a 45%,#132a5c 100%)',
           }}
         />
         <PublicNavbar variant="transparent" />
 
-        <div className="relative z-10 mx-auto grid min-h-[100svh] max-w-6xl items-center gap-10 px-6 pb-16 pt-28 lg:grid-cols-[1.15fr_0.85fr] lg:pb-20 lg:pt-24">
-          <div className="animate-fade-up max-w-xl">
+        <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl items-center px-6 pb-16 pt-28 lg:pb-20 lg:pt-24">
+          <div className="animate-fade-up max-w-2xl">
             <div className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-gold/40 bg-navy/40 px-3 py-1.5 backdrop-blur">
               <InstitutionalLogo size="xs" variant="mark" />
               <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
-                Analytics education
+                Data Analytic Solution Institute
               </span>
             </div>
             <h1 className="text-4xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
               Build analytical skill that turns data into decisions
             </h1>
             <p className="mt-4 text-lg font-medium text-gold">{APP_SLOGAN}</p>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-white/75">
-              {APP_NAME} prepares learners for practical analytics work through structured courses,
-              live instruction, and a modern learning platform.
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80">
+              Learn data analysis, Python, SQL and business intelligence through structured courses,
+              live sessions, and a modern student portal.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link
@@ -168,10 +179,10 @@ export function LandingPage() {
                 Explore Courses
               </Link>
               <Link
-                to="/register"
-                className="rounded-md border border-white/35 bg-transparent px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                to="/register-and-pay"
+                className="rounded-md border border-white/35 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/15"
               >
-                Get Started
+                Register Now
               </Link>
             </div>
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
@@ -189,9 +200,6 @@ export function LandingPage() {
                 </div>
               ))}
             </div>
-          </div>
-          <div className="animate-fade-up hidden justify-self-end lg:block">
-            <EducationalIllustration scene="hero" className="w-full max-w-md drop-shadow-2xl" />
           </div>
         </div>
       </section>
@@ -482,10 +490,10 @@ export function LandingPage() {
               Contact us
             </Link>
             <Link
-              to="/register"
+              to="/register-and-pay"
               className="rounded-md border border-white/30 px-5 py-3 text-sm font-semibold text-white"
             >
-              Get Started
+              Register Now
             </Link>
           </div>
         </div>

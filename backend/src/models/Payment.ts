@@ -4,10 +4,14 @@ export type PaymentStatus = 'pending' | 'success' | 'failed' | 'rejected';
 export type PaymentProvider = 'mpesa';
 export type PaymentMode = 'live' | 'test' | 'manual';
 export type PaymentVerificationMethod = 'manual' | 'daraja' | 'none';
+export type PaymentPricingModel = 'one_time' | 'monthly';
 
 export interface IPayment {
   student: Types.ObjectId;
   course: Types.ObjectId;
+  /** All courses included in this checkout (one-time multi-select). */
+  selectedCourseIds: Types.ObjectId[];
+  pricingModel: PaymentPricingModel;
   subscription?: Types.ObjectId;
   amount: number;
   currency: string;
@@ -25,6 +29,7 @@ export interface IPayment {
   verifiedBy?: Types.ObjectId;
   verifiedAt?: Date;
   rejectionReason?: string;
+  verificationNote?: string;
   /** Raw provider payload — never returned to clients by default */
   providerPayload?: Record<string, unknown>;
   paidAt?: Date;
@@ -46,6 +51,17 @@ const paymentSchema = new Schema<IPaymentDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Course',
       required: true,
+      index: true,
+    },
+    selectedCourseIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'Course' }],
+      default: [],
+      index: true,
+    },
+    pricingModel: {
+      type: String,
+      enum: ['one_time', 'monthly'],
+      default: 'one_time',
       index: true,
     },
     subscription: {
@@ -96,7 +112,7 @@ const paymentSchema = new Schema<IPaymentDocument>(
       trim: true,
       uppercase: true,
       maxlength: 64,
-      index: true,
+      unique: true,
       sparse: true,
     },
     checkoutRequestId: {
@@ -126,6 +142,10 @@ const paymentSchema = new Schema<IPaymentDocument>(
       type: Date,
     },
     rejectionReason: {
+      type: String,
+      maxlength: 500,
+    },
+    verificationNote: {
       type: String,
       maxlength: 500,
     },

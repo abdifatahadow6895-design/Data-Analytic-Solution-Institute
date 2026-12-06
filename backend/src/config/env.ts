@@ -1,5 +1,11 @@
+import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
+
+function pathResolveMaterial(configured: string | undefined): string {
+  const target = configured?.trim() || path.join(process.cwd(), 'storage', 'materials');
+  return path.resolve(target);
+}
 
 dotenv.config();
 
@@ -33,8 +39,15 @@ const envSchema = z.object({
   MPESA_SHORTCODE: z.string().optional(),
   MPESA_CALLBACK_URL: z.string().url().optional(),
   MPESA_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
-  /** Manual Send Money recipient shown to students (default institutional number) */
-  MPESA_MANUAL_RECIPIENT: z.string().default('0715238217'),
+  /** Confirmed M-Pesa recipient. Empty until the institution supplies a number beginning with 15. */
+  MPESA_MANUAL_RECIPIENT: z.string().optional(),
+  /** Persistent directory for private course PDFs. Must survive deploys. */
+  MATERIAL_STORAGE_DIR: z.string().min(1).optional(),
+  /**
+   * Number of trusted reverse-proxy hops. Unset means Express ignores
+   * X-Forwarded-For. Render should set this to 1.
+   */
+  TRUST_PROXY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -46,6 +59,89 @@ if (!parsed.success) {
 }
 
 const data = parsed.data;
+
+/** Detect development stand-ins without logging the secret itself. */
+export function isPlaceholderSecret(value: string): boolean {
+  const normalized = value.toLowerCase();
+  return (
+    normalized.startsWith('dev_') ||
+    normalized.includes('change_me') ||
+    normalized.includes('changeme') ||
+    normalized.includes('placeholder') ||
+    normalized.includes('example') ||
+    normalized.includes('your_')
+  );
+}
+
+/** Local and in-memory databases are the only places test payments may run. */
+export function isIsolatedDatabaseUri(uri: string): boolean {
+  return /localhost|127\.0\.0\.1/i.test(uri);
+}
+
+export function trustProxySetting(value: string | undefined): false | number {
+  if (!value || value.trim() === '' || value === 'false') return false;
+  if (value === 'true') return 1;
+  const hops = Number(value);
+  if (Number.isInteger(hops) && hops >= 0 && hops <= 2) return hops;
+  return false;
+}
+
+export function securityProblems(input: {
+  nodeEnv: 'development' | 'test' | 'production';
+  mongodbUri: string;
+  jwtAccessSecret: string;
+  jwtRefreshSecret: string;
+  cookieSecure: boolean;
+  corsOrigin: string;
+}): string[] {
+  const problems: string[] = [];
+  const liveDatabase = !isIsolatedDatabaseUri(input.mongodbUri);
+  if (liveDatabase && input.nodeEnv !== 'production') {
+    problems.push(
+      'A development or test process cannot use the live institution database. Use an isolated database, or start with NODE_ENV=production and production secrets.',
+    );
+  }
+  if (input.nodeEnv === 'production') {
+    if (isPlaceholderSecret(input.jwtAccessSecret)) {
+      problems.push('JWT_ACCESS_SECRET is a development placeholder');
+    }
+    if (isPlaceholderSecret(input.jwtRefreshSecret)) {
+      problems.push('JWT_REFRESH_SECRET is a development placeholder');
+    }
+    if (input.jwtAccessSecret === input.jwtRefreshSecret) {
+      problems.push('JWT access and refresh secrets must be different');
+    }
+    if (!input.cookieSecure) {
+      problems.push('COOKIE_SECURE must be true when NODE_ENV is production');
+    }
+    const origins = input.corsOrigin.split(',').map((origin) => origin.trim()).filter(Boolean);
+    if (
+      origins.length === 0 ||
+      origins.some((origin) => !origin.startsWith('https://')) ||
+      origins.every((origin) => /localhost|127\.0\.0\.1/.test(origin))
+    ) {
+      problems.push('CORS_ORIGIN must list the public student and Super Admin HTTPS origins');
+    }
+  }
+  return problems;
+}
+
+const startupProblems = securityProblems({
+  nodeEnv: data.NODE_ENV,
+  mongodbUri: data.MONGODB_URI,
+  jwtAccessSecret: data.JWT_ACCESS_SECRET,
+  jwtRefreshSecret: data.JWT_REFRESH_SECRET,
+  cookieSecure: data.COOKIE_SECURE,
+  corsOrigin: data.CORS_ORIGIN,
+});
+
+if (startupProblems.length > 0) {
+  console.error('Refusing to start:');
+  for (const problem of startupProblems) console.error(`- ${problem}`);
+  process.exit(1);
+}
+
+const isolatedDatabase = isIsolatedDatabaseUri(data.MONGODB_URI);
 
 const mpesaCredentialsComplete = Boolean(
   data.MPESA_CONSUMER_KEY &&
@@ -68,7 +164,8 @@ export const env = {
   jwtAccessExpiresIn: data.JWT_ACCESS_EXPIRES_IN,
   jwtRefreshExpiresIn: data.JWT_REFRESH_EXPIRES_IN,
   corsOrigin: data.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
-  cookieSecure: data.COOKIE_SECURE,
+  cookieSecure: data.NODE_ENV === 'production' ? true : data.COOKIE_SECURE,
+  materialStorageDir: pathResolveMaterial(data.MATERIAL_STORAGE_DIR),
   bcryptSaltRounds: data.BCRYPT_SALT_ROUNDS,
   bootstrapSuperAdmin: {
     email: data.BOOTSTRAP_SUPER_ADMIN_EMAIL,
@@ -85,13 +182,18 @@ export const env = {
     /** Live STK only when all Daraja credentials are configured */
     liveEnabled: mpesaCredentialsComplete && data.NODE_ENV === 'production',
     /**
-     * Test mode is used when live Daraja credentials are incomplete.
-     * Subscriptions still activate only after a verified success callback/simulation —
-     * never from frontend-only success messages.
+     * Student self-complete is only available outside production.
+     * A production server without Daraja stays on manual verification.
      */
-    testMode: !mpesaCredentialsComplete || data.NODE_ENV !== 'production',
-    manualRecipient: data.MPESA_MANUAL_RECIPIENT,
+    /**
+     * Student self-complete exists only for the automated test database.
+     * A live Atlas URI never enables it, including when NODE_ENV is development.
+     */
+    testMode: data.NODE_ENV === 'test' && isolatedDatabase,
+    manualRecipient: data.MPESA_MANUAL_RECIPIENT?.trim() || '',
   },
+  trustProxy: trustProxySetting(data.TRUST_PROXY),
+  liveDatabase: !isolatedDatabase,
   isDev: data.NODE_ENV === 'development',
   isTest: data.NODE_ENV === 'test',
   isProd: data.NODE_ENV === 'production',

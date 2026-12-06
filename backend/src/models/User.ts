@@ -11,6 +11,13 @@ export interface IUser {
   status: UserStatus;
   isEmailVerified: boolean;
   lastLoginAt?: Date;
+  qualifications?: string;
+  teachingExperience?: string;
+  specialization?: string;
+  applicationNote?: string;
+  reviewedBy?: mongoose.Types.ObjectId;
+  reviewedAt?: Date;
+  rejectionReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -68,10 +75,17 @@ const userSchema = new Schema<IUserDocument>(
     },
     status: {
       type: String,
-      enum: ['active', 'suspended'],
+      enum: ['active', 'suspended', 'pending', 'rejected'],
       default: 'active',
       index: true,
     },
+    qualifications: { type: String, trim: true, maxlength: 2000 },
+    teachingExperience: { type: String, trim: true, maxlength: 2000 },
+    specialization: { type: String, trim: true, maxlength: 500 },
+    applicationNote: { type: String, trim: true, maxlength: 2000 },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+    rejectionReason: { type: String, trim: true, maxlength: 500 },
     isEmailVerified: {
       type: Boolean,
       default: false,

@@ -6,6 +6,7 @@ import {
   me,
   refresh,
   register,
+  registerTeacherAccount,
   resetPassword,
 } from '../../controllers/auth/authController';
 import { authenticate } from '../../middleware/auth';
@@ -20,6 +21,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerStudentSchema,
+  registerTeacherSchema,
   resetPasswordSchema,
 } from '../../validators/auth/authValidators';
 
@@ -31,6 +33,13 @@ router.post(
   rejectRoleAssignment,
   validateBody(registerStudentSchema),
   register,
+);
+router.post(
+  '/register-teacher',
+  registerRateLimit,
+  rejectRoleAssignment,
+  validateBody(registerTeacherSchema),
+  registerTeacherAccount,
 );
 router.post('/login', loginRateLimit, validateBody(loginSchema), login);
 router.post('/refresh', refresh);

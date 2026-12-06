@@ -2,6 +2,7 @@ import mongoose, { Schema, type Document, type Model } from 'mongoose';
 
 export type CourseStatus = 'draft' | 'published' | 'archived';
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+export type CoursePricingModel = 'one_time' | 'monthly';
 
 export interface ICourse {
   title: string;
@@ -12,7 +13,13 @@ export interface ICourse {
   level: CourseLevel;
   learningOutcomes: string[];
   topics: string[];
+  /** New subscriptions are monthly. one_time is retained for historical records only. */
+  pricingModel: CoursePricingModel;
+  /** Historical one-time fee. Not used for new checkouts. */
+  oneTimePriceKes: number;
+  /** Monthly subscription fee in KSh. 0 means Super Admin has not configured a price. */
   monthlyPriceKes: number;
+  isOfficialCatalogue: boolean;
   currency: string;
   status: CourseStatus;
   createdAt: Date;
@@ -68,10 +75,26 @@ const courseSchema = new Schema<ICourseDocument>(
       type: [String],
       default: [],
     },
+    pricingModel: {
+      type: String,
+      enum: ['one_time', 'monthly'],
+      default: 'monthly',
+      index: true,
+    },
+    oneTimePriceKes: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     monthlyPriceKes: {
       type: Number,
       min: 0,
       default: 0,
+    },
+    isOfficialCatalogue: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     currency: {
       type: String,

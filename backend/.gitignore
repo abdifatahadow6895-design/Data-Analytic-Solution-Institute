@@ -4,6 +4,7 @@ dist/
 logs/*
 !logs/.gitkeep
 uploads/*
+storage/*
 !uploads/.gitkeep
 *.log
 *.tsbuildinfo

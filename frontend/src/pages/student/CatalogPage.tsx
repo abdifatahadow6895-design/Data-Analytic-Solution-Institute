@@ -3,17 +3,24 @@ import { Link } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge } from '@/components/ui/Badge';
-import { fetchPublishedCourses, formatKes, type CourseDto } from '@/services/billing';
+import { fetchMpesaStatus, fetchPublishedCourses, formatKes, type CourseDto } from '@/services/billing';
 
 export function CatalogPage() {
   const [courses, setCourses] = useState<CourseDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [packageLabel, setPackageLabel] = useState('Loading price…');
 
   useEffect(() => {
     void (async () => {
       try {
-        setCourses(await fetchPublishedCourses());
+        const [courses, status] = await Promise.all([fetchPublishedCourses(), fetchMpesaStatus()]);
+        setCourses(courses);
+        setPackageLabel(
+          status.packagePriceKes && status.packagePriceKes >= 1
+            ? `${formatKes(status.packagePriceKes)} / month package`
+            : 'Monthly package price not available',
+        );
       } catch (err) {
         setError(
           isAxiosError(err)
@@ -30,7 +37,7 @@ export function CatalogPage() {
     <div>
       <PageHeader
         title="Available Courses"
-        description="Browse programmes, review pricing, then subscribe with M-Pesa to unlock learning materials."
+        description="Official catalogue. Every selected course is covered by one monthly package. Access unlocks after M-Pesa verification."
       />
       {loading ? <p className="text-sm text-navy/55">Loading catalogue…</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
@@ -43,14 +50,13 @@ export function CatalogPage() {
             <p className="mt-2 text-xs text-navy/45">{course.duration}</p>
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="text-sm font-semibold text-navy">
-                {formatKes(course.monthlyPriceKes)}
-                <span className="font-normal text-navy/50"> / mo</span>
+                {packageLabel}
               </p>
               <Link
                 to={`/student/payments?courseId=${course.id}`}
                 className="rounded-md bg-gradient-to-r from-violet to-royal px-3 py-2 text-xs font-semibold text-white"
               >
-                Subscribe
+                Pay & unlock
               </Link>
             </div>
           </article>

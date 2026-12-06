@@ -1,128 +1,145 @@
 import { Course } from '../../models/Course';
 import { Lesson } from '../../models/Lesson';
 
-/** Temporary placeholder prices — Super Admin can change these in the dashboard. */
-const CATALOGUE = [
+export const OFFICIAL_COURSE_SLUGS = [
+  'advanced-excel',
+  'kobotoolbox',
+  'spss',
+  'tableau',
+  'sql',
+  'power-bi',
+] as const;
+
+/** Official DASI catalogue. Monthly price is not seeded — Super Admin must set it before checkout. */
+const OFFICIAL_CATALOGUE = [
   {
-    slug: 'data-analytics-fundamentals',
-    title: 'Standard Data Analysis',
+    slug: 'advanced-excel',
+    title: 'Advanced Excel',
     description:
-      'Build analytical thinking with spreadsheets, cleaning workflows, and introductory visualization for institutional reporting.',
-    contentOverview:
-      'Spreadsheets, data cleaning labs, charting fundamentals, and KPI reporting workshops with monthly live clinics.',
-    duration: '8 weeks · monthly access',
+      'Advanced spreadsheet analytics — lookups, pivot tables, dashboards and workplace reporting with Excel.',
+    contentOverview: 'Pivot tables, advanced formulas, data models and executive-ready Excel dashboards.',
+    duration: 'Monthly subscription · access while the subscription is active',
+    level: 'Intermediate' as const,
+    topics: ['Pivot tables', 'Power Query', 'Dashboards', 'Reporting'],
+    learningOutcomes: [
+      'Build analysis-ready workbooks',
+      'Automate reporting with advanced formulas',
+      'Present insights in stakeholder dashboards',
+    ],
+  },
+  {
+    slug: 'kobotoolbox',
+    title: 'KoboToolbox',
+    description:
+      'Design and deploy digital data collection forms for field research and M&E workflows with KoboToolbox.',
+    contentOverview: 'Form design, XLSForm basics, mobile collection, and exporting structured survey data.',
+    duration: 'Monthly subscription · access while the subscription is active',
     level: 'Beginner' as const,
-    monthlyPriceKes: 2000,
-    topics: ['Excel / Google Sheets', 'Data cleaning', 'Charts', 'Basic KPIs'],
+    topics: ['XLSForm', 'Mobile data collection', 'Validation', 'Export pipelines'],
     learningOutcomes: [
-      'Clean and structure operational datasets',
-      'Build stakeholder-ready charts',
-      'Report basic institutional KPIs',
+      'Publish reliable digital surveys',
+      'Train enumerators on mobile capture',
+      'Export clean datasets for analysis',
     ],
   },
   {
-    slug: 'sql-for-analysts',
-    title: 'SQL for Analysts',
+    slug: 'spss',
+    title: 'SPSS',
     description:
-      'Query relational data confidently — joins, aggregations, and analysis patterns used in day-to-day analytics work.',
-    contentOverview: 'SELECT fundamentals, joins, aggregations, and data-quality checks with practice labs.',
-    duration: '6 weeks · monthly access',
+      'Statistical analysis for social and institutional research using IBM SPSS — from descriptives to inference.',
+    contentOverview: 'Variable setup, descriptive stats, hypothesis testing, and interpretable research outputs.',
+    duration: 'Monthly subscription · access while the subscription is active',
+    level: 'Intermediate' as const,
+    topics: ['Variable view', 'Frequencies', 'T-tests', 'Regression basics'],
+    learningOutcomes: [
+      'Prepare SPSS datasets correctly',
+      'Run appropriate statistical tests',
+      'Interpret outputs for decision makers',
+    ],
+  },
+  {
+    slug: 'tableau',
+    title: 'Tableau',
+    description:
+      'Interactive dashboards and visual analytics with Tableau Desktop for storytelling with data.',
+    contentOverview: 'Connections, calculated fields, charts, dashboards and publishing workflows.',
+    duration: 'Monthly subscription · access while the subscription is active',
+    level: 'Intermediate' as const,
+    topics: ['Data connections', 'Calculated fields', 'Dashboards', 'Storytelling'],
+    learningOutcomes: [
+      'Model data for interactive dashboards',
+      'Design clear visual hierarchies',
+      'Share insights with non-technical audiences',
+    ],
+  },
+  {
+    slug: 'sql',
+    title: 'SQL',
+    description:
+      'Query relational databases for analysis — SELECT, joins, aggregations and data-quality checks.',
+    contentOverview: 'Relational concepts, SQL queries, joins, filters and analyst-friendly patterns.',
+    duration: 'Monthly subscription · access while the subscription is active',
     level: 'Beginner' as const,
-    monthlyPriceKes: 2000,
-    topics: ['SELECT queries', 'Joins', 'Aggregations', 'Data quality checks'],
+    topics: ['SELECT', 'Joins', 'Aggregations', 'Data quality'],
     learningOutcomes: [
-      'Write reliable SELECT queries',
-      'Join multi-table datasets',
-      'Validate analytical results',
+      'Write reliable analytical queries',
+      'Join operational tables',
+      'Validate results before reporting',
     ],
   },
   {
-    slug: 'python-for-data-analysis',
-    title: 'Python for Data Analysis',
+    slug: 'power-bi',
+    title: 'Power BI',
     description:
-      'Use Python and Pandas to prepare datasets, automate analysis, and produce reproducible notebooks.',
-    contentOverview:
-      'Python basics, Pandas workflows, notebooks, and automation patterns for analyst productivity.',
-    duration: '10 weeks · monthly access',
+      'Build business intelligence reports and dashboards with Microsoft Power BI for institutional KPIs.',
+    contentOverview: 'Power Query, data modelling, DAX fundamentals, and interactive report design.',
+    duration: 'Monthly subscription · access while the subscription is active',
     level: 'Intermediate' as const,
-    monthlyPriceKes: 3000,
-    topics: ['Python basics', 'Pandas', 'Notebooks', 'Data pipelines'],
+    topics: ['Power Query', 'Data model', 'DAX basics', 'Report design'],
     learningOutcomes: [
-      'Prepare datasets with Pandas',
-      'Automate repetitive analysis tasks',
-      'Produce reproducible notebooks',
-    ],
-  },
-  {
-    slug: 'business-intelligence-reporting',
-    title: 'Advanced Data Analysis',
-    description:
-      'Design dashboards and stakeholder-ready reports that turn operational data into clear decisions.',
-    contentOverview:
-      'Dashboard design studios, KPI frameworks, storytelling practice, and reporting cadence planning.',
-    duration: '8 weeks · monthly access',
-    level: 'Intermediate' as const,
-    monthlyPriceKes: 3000,
-    topics: ['Dashboard design', 'KPI frameworks', 'Storytelling', 'Reporting cadence'],
-    learningOutcomes: [
-      'Design decision-ready dashboards',
-      'Frame KPIs for leadership audiences',
-      'Tell clear data stories',
-    ],
-  },
-  {
-    slug: 'data-visualization-storytelling',
-    title: 'Data Visualization & Storytelling',
-    description:
-      'Communicate insights with charts that leaders understand — clarity, colour, and narrative structure.',
-    contentOverview: 'Chart selection workshops, visual hierarchy, narrative structure, and presentation critique.',
-    duration: '6 weeks · monthly access',
-    level: 'Intermediate' as const,
-    monthlyPriceKes: 3500,
-    topics: ['Chart selection', 'Visual hierarchy', 'Narratives', 'Presentation'],
-    learningOutcomes: [
-      'Choose charts that match the question',
-      'Build clear visual hierarchy',
-      'Present insights with narrative structure',
-    ],
-  },
-  {
-    slug: 'applied-machine-learning-intro',
-    title: 'Applied Machine Learning Intro',
-    description:
-      'An applied introduction to predictive modelling for analysts who already understand data preparation.',
-    contentOverview:
-      'Feature basics, model evaluation, ethics awareness, and deployment considerations for analysts.',
-    duration: '10 weeks · monthly access',
-    level: 'Advanced' as const,
-    monthlyPriceKes: 5000,
-    topics: ['Feature basics', 'Model evaluation', 'Ethics', 'Deployment awareness'],
-    learningOutcomes: [
-      'Prepare features for predictive models',
-      'Evaluate model performance honestly',
-      'Recognise ethical and deployment risks',
+      'Transform messy data with Power Query',
+      'Publish interactive institutional reports',
+      'Measure KPIs with core DAX patterns',
     ],
   },
 ];
 
-/** Upserts the published catalogue when empty so students can browse and pay. */
-export async function ensureCatalogueSeeded(): Promise<void> {
-  const count = await Course.countDocuments({});
-  if (count > 0) return;
+/**
+ * Inserts any missing official course. Existing courses are left unchanged,
+ * including Super Admin prices, billing model, status, and catalogue text.
+ */
+export async function syncOfficialCatalogue(): Promise<void> {
+  for (const item of OFFICIAL_CATALOGUE) {
+    const existing = await Course.findOne({ slug: item.slug }).select('_id');
+    if (existing) continue;
 
-  for (const item of CATALOGUE) {
     const course = await Course.create({
-      ...item,
+      title: item.title,
+      slug: item.slug,
+      description: item.description,
+      contentOverview: item.contentOverview,
+      duration: item.duration,
+      level: item.level,
+      topics: item.topics,
+      learningOutcomes: item.learningOutcomes,
+      pricingModel: 'monthly',
+      monthlyPriceKes: 0,
+      oneTimePriceKes: 0,
       currency: 'KES',
       status: 'published',
+      isOfficialCatalogue: true,
     });
+
     await Lesson.create({
       course: course._id,
       title: `${item.title} — Orientation`,
       description: 'Protected introductory lesson unlocked after verified successful payment.',
       order: 1,
       isPublished: true,
-      videoUrl: undefined,
     });
   }
+}
+
+export async function ensureCatalogueSeeded(): Promise<void> {
+  await syncOfficialCatalogue();
 }

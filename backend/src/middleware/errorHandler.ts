@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { ApiError } from '../utils/ApiError';
-import { env } from '../config/env';
 
 /**
  * Centralized error-handling middleware.
@@ -31,14 +30,21 @@ export function errorHandler(
     return;
   }
 
-  console.error('Unhandled error:', err);
+  const code = typeof err === 'object' && err && 'code' in err ? err.code : undefined;
+  if (code === 11000) {
+    res.status(409).json({ success: false, message: 'That value is already in use' });
+    return;
+  }
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'CastError' || name === 'ValidationError') {
+    res.status(400).json({ success: false, message: 'The request could not be processed' });
+    return;
+  }
+
+  console.error('Unhandled error:', err instanceof Error ? err.name : 'unknown');
 
   res.status(500).json({
     success: false,
-    message: env.isDev
-      ? err instanceof Error
-        ? err.message
-        : 'Internal server error'
-      : 'Internal server error',
+    message: 'Internal server error',
   });
 }

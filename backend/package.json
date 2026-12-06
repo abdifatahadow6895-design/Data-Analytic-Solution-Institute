@@ -30,8 +30,10 @@
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.12.1",
+    "mongoose": "^9.12.2",
     "morgan": "^1.12.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,7 +44,9 @@
     "@types/helmet": "^0.0.48",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "@typescript-eslint/eslint-plugin": "^8.72.2",
     "@typescript-eslint/parser": "^8.72.2",
@@ -54,5 +58,9 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "minimatch": "^10.2.1"
   }
 }

@@ -35,7 +35,7 @@ const columns: DataColumn<SubscriptionDto>[] = [
           to={`/student/payments?courseId=${r.course?.id ?? ''}`}
           className="text-xs font-semibold text-royal hover:underline"
         >
-          Renew
+          Buy another course
         </Link>
       ) : (
         '—'
@@ -64,8 +64,8 @@ export function SubscriptionPage() {
   return (
     <div>
       <PageHeader
-        title="Active Subscriptions"
-        description="Monthly course subscriptions. Access stops automatically when a subscription expires."
+        title="Course enrolments"
+        description="One-time purchases stay active after verification. Buy additional courses anytime — you are charged only for new selections."
         actions={
           <Link
             to="/student/payments"

@@ -13,6 +13,8 @@ import { EnrolmentsPage } from '@/pages/super-admin/EnrolmentsPage';
 import { PaymentsPage } from '@/pages/super-admin/PaymentsPage';
 import { SubscriptionsPage } from '@/pages/super-admin/SubscriptionsPage';
 import { LiveSessionsPage } from '@/pages/super-admin/LiveSessionsPage';
+import { MaterialsAdminPage } from '@/pages/super-admin/MaterialsAdminPage';
+import { AssessmentsPage } from '@/pages/super-admin/AssessmentsPage';
 import { ReportsPage } from '@/pages/super-admin/ReportsPage';
 import { RolesPermissionsPage } from '@/pages/super-admin/RolesPermissionsPage';
 import { SystemMonitoringPage } from '@/pages/super-admin/SystemMonitoringPage';
@@ -47,6 +49,8 @@ export function AppRouter() {
           <Route path="payments" element={<PaymentsPage />} />
           <Route path="subscriptions" element={<SubscriptionsPage />} />
           <Route path="live-sessions" element={<LiveSessionsPage />} />
+          <Route path="materials" element={<MaterialsAdminPage />} />
+          <Route path="assessments" element={<AssessmentsPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="roles" element={<RolesPermissionsPage />} />

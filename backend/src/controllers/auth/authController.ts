@@ -6,6 +6,7 @@ import {
   logoutUser,
   refreshSession,
   registerStudent,
+  registerTeacher,
   requestPasswordReset,
   resetPasswordWithToken,
 } from '../../services/auth/authService';
@@ -35,6 +36,15 @@ export const register = asyncHandler(async (req, res) => {
       user: result.user,
       accessToken: result.accessToken,
     },
+  });
+});
+
+export const registerTeacherAccount = asyncHandler(async (req, res) => {
+  const result = await registerTeacher(req.body, requestMeta(req));
+  res.status(201).json({
+    success: true,
+    message: result.message,
+    data: { application: result.application },
   });
 });
 

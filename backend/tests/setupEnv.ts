@@ -11,3 +11,4 @@ process.env.JWT_REFRESH_EXPIRES_IN = '7d';
 process.env.CORS_ORIGIN = 'http://localhost:5173';
 process.env.COOKIE_SECURE = 'false';
 process.env.BCRYPT_SALT_ROUNDS = '10';
+process.env.MPESA_MANUAL_RECIPIENT = '1500000001';

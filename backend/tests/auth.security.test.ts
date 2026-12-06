@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { securityProblems } from '../src/config/env';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -180,6 +181,7 @@ describe('Authentication and Super Admin authorization', () => {
     const res = await request(app).post('/api/auth/register').send({
       fullName: 'Fatuma Ali',
       email: 'fatuma@example.com',
+      phoneNumber: '0710000001',
       password: 'Password123!',
     });
 
@@ -252,6 +254,7 @@ describe('Authentication and Super Admin authorization', () => {
     const first = await request(app).post('/api/auth/register').send({
       fullName: 'First Student',
       email: 'dup@example.com',
+      phoneNumber: '0710000002',
       password: 'Password123!',
     });
     expect(first.status).toBe(201);
@@ -259,6 +262,7 @@ describe('Authentication and Super Admin authorization', () => {
     const second = await request(app).post('/api/auth/register').send({
       fullName: 'Second Student',
       email: 'dup@example.com',
+      phoneNumber: '0710000003',
       password: 'Password123!',
     });
     expect(second.status).toBe(409);
@@ -295,5 +299,98 @@ describe('Authentication and Super Admin authorization', () => {
     });
     expect(newLogin.status).toBe(200);
     expect(newLogin.body.data.user.role).toBe('student');
+  });
+
+  it('keeps a teacher pending until Super Admin approval', async () => {
+    const applied = await request(app).post('/api/auth/register-teacher').send({
+      fullName: 'Amina Teacher',
+      email: 'amina.teacher@dasi.test',
+      phoneNumber: '0710000101',
+      password: 'Password123!',
+      passwordConfirm: 'Password123!',
+      qualifications: 'BSc Statistics',
+      teachingExperience: 'Three years teaching SPSS',
+      specialization: 'SPSS and Excel',
+    });
+    expect(applied.status).toBe(201);
+    expect(applied.body.data.application.status).toBe('pending');
+    expect(applied.body.data.accessToken).toBeUndefined();
+
+    const pendingLogin = await request(app).post('/api/auth/login').send({
+      email: 'amina.teacher@dasi.test',
+      password: 'Password123!',
+    });
+    expect(pendingLogin.status).toBe(403);
+
+    const student = await createUser({
+      email: 'not-admin@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const forbidden = await request(app)
+      .post(`/api/super-admin/teachers/${applied.body.data.application.id}/approve`)
+      .set('Authorization', `Bearer ${accessTokenFor(student._id.toString(), 'student')}`)
+      .send({ confirm: true });
+    expect(forbidden.status).toBe(403);
+
+    const admin = await createUser({
+      email: 'approver@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const approved = await request(app)
+      .post(`/api/super-admin/teachers/${applied.body.data.application.id}/approve`)
+      .set('Authorization', `Bearer ${accessTokenFor(admin._id.toString(), 'super_admin')}`)
+      .send({ confirm: true });
+    expect(approved.status).toBe(200);
+
+    const teacherLogin = await request(app).post('/api/auth/login').send({
+      email: 'amina.teacher@dasi.test',
+      password: 'Password123!',
+    });
+    expect(teacherLogin.status).toBe(200);
+    expect(teacherLogin.body.data.user.role).toBe('teacher');
+  });
+
+  it('rejects a teacher application and blocks teacher login', async () => {
+    const applied = await request(app).post('/api/auth/register-teacher').send({
+      fullName: 'Rejected Teacher',
+      email: 'rejected.teacher@dasi.test',
+      phoneNumber: '0710000102',
+      password: 'Password123!',
+      passwordConfirm: 'Password123!',
+      qualifications: 'Diploma',
+      teachingExperience: 'One year',
+      specialization: 'Excel',
+    });
+    const admin = await createUser({
+      email: 'rejector@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const rejected = await request(app)
+      .post(`/api/super-admin/teachers/${applied.body.data.application.id}/reject`)
+      .set('Authorization', `Bearer ${accessTokenFor(admin._id.toString(), 'super_admin')}`)
+      .send({ confirm: true, reason: 'Qualifications need review' });
+    expect(rejected.status).toBe(200);
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'rejected.teacher@dasi.test',
+      password: 'Password123!',
+    });
+    expect(loginRes.status).toBe(403);
+  });
+
+  it('refuses a live database outside production and keeps test mode off for it', () => {
+    const problems = securityProblems({
+      nodeEnv: 'development',
+      mongodbUri: 'mongodb+srv://example.mongodb.net/dasi_lms',
+      jwtAccessSecret: 'a'.repeat(40),
+      jwtRefreshSecret: 'b'.repeat(40),
+      cookieSecure: false,
+      corsOrigin: 'http://localhost:5173',
+    });
+    expect(problems.some((problem) => /live institution database/i.test(problem))).toBe(true);
+    expect(env.mpesa.testMode).toBe(true);
+    expect(env.liveDatabase).toBe(false);
   });
 });

@@ -266,9 +266,14 @@ describe('Live Sessions access control', () => {
       expiresAt: new Date(Date.now() + 30 * 86400000),
     });
 
+    const token = accessTokenFor(student._id.toString(), 'student');
+    const listed = await request(app).get('/api/live-sessions').set('Authorization', `Bearer ${token}`);
+    expect(listed.status).toBe(200);
+    expect(JSON.stringify(listed.body)).not.toContain('meet.google.com');
+
     const res = await request(app)
       .post(`/api/live-sessions/${session._id.toString()}/join`)
-      .set('Authorization', `Bearer ${accessTokenFor(student._id.toString(), 'student')}`);
+      .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body.data.meetingUrl).toContain('meet.google.com');
   });

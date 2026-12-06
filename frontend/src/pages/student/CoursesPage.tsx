@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import {
   fetchStudentBillingDashboard,
-  formatKes,
+  formatCoursePrice,
   type StudentBillingDashboard,
 } from '@/services/billing';
 
@@ -85,7 +85,7 @@ export function CoursesPage() {
             <h3 className="mt-3 text-lg font-semibold text-navy">{course.title}</h3>
             <p className="mt-2 text-sm text-navy/60">{course.description}</p>
             <p className="mt-2 text-sm font-semibold text-navy">
-              {formatKes(course.monthlyPriceKes)} / month
+              {formatCoursePrice(course)}
             </p>
             <p className="mt-2 text-xs text-amber-800">{access.reason}</p>
             <Link

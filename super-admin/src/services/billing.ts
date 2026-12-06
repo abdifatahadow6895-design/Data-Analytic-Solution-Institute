@@ -15,6 +15,9 @@ export interface AdminPaymentDto {
   verifiedAt?: string;
   createdAt: string;
   paidAt?: string;
+  pricingModel?: string;
+  selectedCourseIds?: string[];
+  courses?: Array<{ id: string; title: string; slug: string }>;
   course: { id: string; title: string; slug: string; monthlyPriceKes?: number } | null;
   student: { id: string; fullName: string; email: string; phoneNumber?: string } | null;
 }
@@ -42,11 +45,14 @@ export interface AdminCourseDto {
   title: string;
   slug: string;
   description: string;
+  pricingModel: string;
+  oneTimePriceKes: number;
   monthlyPriceKes: number;
   currency: string;
   status: string;
   duration: string;
   level: string;
+  isOfficialCatalogue?: boolean;
 }
 
 export async function fetchAdminPayments(): Promise<AdminPaymentDto[]> {
@@ -69,11 +75,57 @@ export async function fetchAdminCourses(): Promise<AdminCourseDto[]> {
   return (res.data?.data?.courses as AdminCourseDto[]) ?? [];
 }
 
+export interface InstitutionSettingsDto {
+  monthlyPackagePriceKes: number;
+  recipientConfigured: boolean;
+  manualRecipient: string | null;
+  publicRegistrationEnabled: boolean;
+  maintenanceMode: boolean;
+}
+
+export async function fetchInstitutionSettings() {
+  const res = await api.get('/super-admin/settings');
+  return res.data.data as InstitutionSettingsDto;
+}
+
+export async function updateInstitutionSettings(payload: {
+  mpesaManualRecipient?: string;
+  publicRegistrationEnabled?: boolean;
+  maintenanceMode?: boolean;
+}) {
+  const res = await api.patch('/super-admin/settings', payload);
+  return res.data.data as InstitutionSettingsDto;
+}
+
+export async function fetchPackageSettings() {
+  const res = await api.get('/payments/mpesa/status');
+  return res.data.data as {
+    packagePriceKes: number;
+    recipientConfigured: boolean;
+    manualRecipient: string | null;
+    notice: string;
+  };
+}
+
+export async function updatePackageSettings(payload: {
+  monthlyPackagePriceKes?: number;
+  mpesaManualRecipient?: string;
+}) {
+  const res = await api.patch('/payments/manage/package', payload);
+  return res.data.data as {
+    monthlyPackagePriceKes: number;
+    recipientConfigured: boolean;
+    manualRecipient: string | null;
+  };
+}
+
 export async function updateAdminCoursePricing(
   courseId: string,
   payload: {
     title?: string;
+    oneTimePriceKes?: number;
     monthlyPriceKes?: number;
+    pricingModel?: 'one_time' | 'monthly';
     description?: string;
     status?: 'draft' | 'published' | 'archived';
     duration?: string;
@@ -85,12 +137,12 @@ export async function updateAdminCoursePricing(
 }
 
 export async function verifyAdminPayment(paymentId: string, note?: string) {
-  const res = await api.post(`/payments/manage/${paymentId}/verify`, { note });
+  const res = await api.post(`/payments/manage/${paymentId}/verify`, { note, confirm: true });
   return res.data.data;
 }
 
 export async function rejectAdminPayment(paymentId: string, reason: string) {
-  const res = await api.post(`/payments/manage/${paymentId}/reject`, { reason });
+  const res = await api.post(`/payments/manage/${paymentId}/reject`, { reason, confirm: true });
   return res.data.data;
 }
 

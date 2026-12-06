@@ -5,6 +5,9 @@ import courseRoutes from './courses/courseRoutes';
 import liveSessionRoutes from './live-sessions/liveSessionRoutes';
 import paymentRoutes from './payments/paymentRoutes';
 import superAdminRoutes from './super-admin/superAdminRoutes';
+import notificationRoutes from './notifications/notificationRoutes';
+import learningRoutes from './learning/learningRoutes';
+import siteRoutes from './site/siteRoutes';
 
 const router = Router();
 
@@ -27,5 +30,8 @@ router.use('/courses', courseRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/live-sessions', liveSessionRoutes);
 router.use('/super-admin', superAdminRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/learning', learningRoutes);
+router.use('/site', siteRoutes);
 
 export default router;

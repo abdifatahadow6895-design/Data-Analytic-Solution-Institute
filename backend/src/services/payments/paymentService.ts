@@ -10,8 +10,194 @@ import { evaluateCourseAccess } from '../access/courseAccess';
 import { writeAuditLog } from '../audit/auditService';
 import { initiateStkPush, normalizeMpesaPhone } from './mpesaService';
 import { ensureCatalogueSeeded } from '../courses/catalogueSeed';
+import { notifyUser } from '../notifications/notificationService';
+import {
+  addCalendarMonth,
+  courseUnitPriceKes,
+  ONE_TIME_ACCESS_EXPIRES_AT,
+} from '../courses/coursePricing';
+import {
+  assertMpesaRecipientConfigured,
+  getManualPaymentInstructions,
+  getMonthlyPackagePriceKes,
+} from '../institution/billingPolicy';
 
-const SUBSCRIPTION_DAYS = 30;
+export { getManualPaymentInstructions };
+import type { CoursePricingModel } from '../courses/coursePricing';
+
+function normalizeCourseIdList(input: { courseId?: string; courseIds?: string[] }): string[] {
+  const ids = input.courseIds?.length
+    ? [...new Set(input.courseIds)]
+    : input.courseId
+      ? [input.courseId]
+      : [];
+  if (ids.length === 0) {
+    throw new ApiError(400, 'Select at least one course');
+  }
+  return ids;
+}
+
+async function loadPurchasableCourses(
+  studentId: string | null,
+  courseIds: string[],
+): Promise<{
+  courses: Awaited<ReturnType<typeof Course.find>>;
+  amount: number;
+  pricingModel: CoursePricingModel;
+}> {
+  const courses = await Course.find({ _id: { $in: courseIds }, status: 'published' });
+  if (courses.length !== courseIds.length) {
+    throw new ApiError(404, 'One or more courses were not found or are unavailable');
+  }
+
+  const purchasable = [];
+  for (const course of courses) {
+    if (studentId) {
+      const access = await evaluateCourseAccess(studentId, course._id);
+      const existing = await Subscription.findOne({
+        student: studentId,
+        course: course._id,
+        status: 'active',
+      }).lean();
+      // Preserve historical one-time access. Do not start a new monthly charge over it.
+      if (access.allowed && existing?.billingType === 'one_time') {
+        continue;
+      }
+    }
+    purchasable.push(course);
+  }
+
+  if (purchasable.length === 0) {
+    throw new ApiError(
+      400,
+      'You already have access to the selected course(s), or no payable course remains.',
+    );
+  }
+
+  const amount = await getMonthlyPackagePriceKes();
+  if (amount < 1) {
+    throw new ApiError(400, 'Monthly package price is not configured.');
+  }
+
+  return { courses: purchasable, amount, pricingModel: 'monthly' as CoursePricingModel };
+}
+
+async function markPendingAccessForCourses(
+  studentId: mongoose.Types.ObjectId,
+  paymentId: mongoose.Types.ObjectId,
+  courseIds: mongoose.Types.ObjectId[],
+  billingType: CoursePricingModel,
+) {
+  const now = new Date();
+  for (const courseId of courseIds) {
+    const existingSub = await Subscription.findOne({ student: studentId, course: courseId }).sort({
+      updatedAt: -1,
+    });
+    if (existingSub && existingSub.status === 'active' && existingSub.billingType === 'one_time') {
+      continue;
+    }
+    if (
+      existingSub &&
+      existingSub.status === 'active' &&
+      billingType === 'monthly' &&
+      existingSub.expiresAt > now
+    ) {
+      continue;
+    }
+    if (existingSub) {
+      existingSub.status = 'pending';
+      existingSub.payment = paymentId;
+      existingSub.billingType = billingType;
+      existingSub.startsAt = now;
+      existingSub.expiresAt = now;
+      await existingSub.save();
+    } else {
+      await Subscription.create({
+        student: studentId,
+        course: courseId,
+        payment: paymentId,
+        billingType,
+        status: 'pending',
+        startsAt: now,
+        expiresAt: now,
+      });
+    }
+  }
+}
+
+async function activateSingleCourseAccess(
+  payment: { _id: mongoose.Types.ObjectId; student: mongoose.Types.ObjectId },
+  courseId: mongoose.Types.ObjectId,
+  billingType: CoursePricingModel,
+) {
+  const now = new Date();
+  const expiresAt =
+    billingType === 'one_time' ? ONE_TIME_ACCESS_EXPIRES_AT : addCalendarMonth(now);
+
+  let subscription = await Subscription.findOne({
+    student: payment.student,
+    course: courseId,
+  }).sort({ updatedAt: -1 });
+
+  if (subscription?.status === 'active' && subscription.billingType === 'one_time') {
+    return subscription;
+  }
+
+  if (
+    subscription &&
+    subscription.status === 'active' &&
+    subscription.billingType === 'one_time' &&
+    billingType === 'one_time'
+  ) {
+    subscription.payment = payment._id;
+    await subscription.save();
+  } else if (
+    subscription &&
+    subscription.status === 'active' &&
+    billingType === 'monthly' &&
+    subscription.expiresAt > now
+  ) {
+    subscription.expiresAt = addCalendarMonth(subscription.expiresAt);
+    subscription.payment = payment._id;
+    await notifyUser(
+      payment.student.toString(),
+      'renewal_confirmed',
+      'Renewal confirmed',
+      'Your monthly subscription was extended by one calendar month from the previous expiry.',
+      `renewal:${payment._id.toString()}`,
+    );
+    subscription.billingType = 'monthly';
+    await subscription.save();
+  } else if (subscription) {
+    subscription.status = 'active';
+    subscription.startsAt = now;
+    subscription.expiresAt = expiresAt;
+    subscription.payment = payment._id;
+    subscription.billingType = billingType;
+    await subscription.save();
+  } else {
+    subscription = await Subscription.create({
+      student: payment.student,
+      course: courseId,
+      payment: payment._id,
+      billingType,
+      status: 'active',
+      startsAt: now,
+      expiresAt,
+    });
+  }
+
+  await Enrollment.findOneAndUpdate(
+    { student: payment.student, course: courseId },
+    {
+      $set: { status: 'active' },
+      $setOnInsert: { enrolledAt: now },
+    },
+    { upsert: true },
+  );
+
+  return subscription;
+}
 
 function serializePayment(payment: {
   _id: { toString(): string };
@@ -29,15 +215,27 @@ function serializePayment(payment: {
   verifiedAt?: Date;
   paidAt?: Date;
   createdAt: Date;
-  course?: { _id: { toString(): string }; title: string; slug: string; monthlyPriceKes?: number } | null;
+  pricingModel?: string;
+  selectedCourseIds?: Array<{ _id: { toString(): string }; title: string; slug: string; oneTimePriceKes?: number; monthlyPriceKes?: number }>;
+  course?: { _id: { toString(): string }; title: string; slug: string; monthlyPriceKes?: number; oneTimePriceKes?: number } | null;
   student?: { _id: { toString(): string }; fullName: string; email: string; phoneNumber?: string } | null;
 }) {
+  const selectedCourses =
+    payment.selectedCourseIds?.map((c) => ({
+      id: c._id.toString(),
+      title: c.title,
+      slug: c.slug,
+      oneTimePriceKes: c.oneTimePriceKes,
+      monthlyPriceKes: c.monthlyPriceKes,
+    })) ?? [];
+
   return {
     id: payment._id.toString(),
     amount: payment.amount,
     currency: payment.currency,
     status: payment.status,
     mode: payment.mode,
+    pricingModel: payment.pricingModel ?? 'one_time',
     verificationMethod: payment.verificationMethod ?? 'none',
     phoneNumber: payment.phoneNumber,
     transactionReference: payment.transactionReference,
@@ -48,12 +246,15 @@ function serializePayment(payment: {
     verifiedAt: payment.verifiedAt?.toISOString(),
     paidAt: payment.paidAt?.toISOString(),
     createdAt: payment.createdAt.toISOString(),
+    selectedCourseIds: selectedCourses.map((c) => c.id),
+    courses: selectedCourses,
     course: payment.course
       ? {
           id: payment.course._id.toString(),
           title: payment.course.title,
           slug: payment.course.slug,
           monthlyPriceKes: payment.course.monthlyPriceKes,
+          oneTimePriceKes: payment.course.oneTimePriceKes,
         }
       : null,
     student: payment.student
@@ -73,60 +274,40 @@ async function activateSubscriptionFromPayment(paymentId: string) {
     throw new ApiError(404, 'Payment not found');
   }
   if (payment.status !== 'success') {
-    throw new ApiError(400, 'Only verified successful payments can activate subscriptions');
+    throw new ApiError(400, 'Only verified successful payments can activate course access');
   }
 
-  const now = new Date();
-  let subscription = await Subscription.findOne({
+  const billingType: CoursePricingModel = 'monthly';
+  const courseIds = payment.selectedCourseIds?.length
+    ? payment.selectedCourseIds
+    : [payment.course];
+
+  let primary = await Subscription.findOne({
     student: payment.student,
-    course: payment.course,
+    course: courseIds[0],
   }).sort({ updatedAt: -1 });
 
-  if (subscription && subscription.status === 'active' && subscription.expiresAt > now) {
-    // Renew: extend from current expiry
-    subscription.expiresAt = new Date(
-      subscription.expiresAt.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000,
-    );
-    subscription.payment = payment._id;
-    subscription.status = 'active';
-    await subscription.save();
-  } else if (subscription) {
-    subscription.status = 'active';
-    subscription.startsAt = now;
-    subscription.expiresAt = new Date(now.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
-    subscription.payment = payment._id;
-    await subscription.save();
-  } else {
-    subscription = await Subscription.create({
-      student: payment.student,
-      course: payment.course,
-      payment: payment._id,
-      status: 'active',
-      startsAt: now,
-      expiresAt: new Date(now.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000),
-    });
+  for (const courseId of courseIds) {
+    const sub = await activateSingleCourseAccess(payment, courseId, billingType);
+    if (!primary) {
+      primary = sub;
+    }
   }
 
-  await Enrollment.findOneAndUpdate(
-    { student: payment.student, course: payment.course },
-    {
-      $set: { status: 'active' },
-      $setOnInsert: { enrolledAt: now },
-    },
-    { upsert: true, returnDocument: 'after' },
-  );
+  if (primary) {
+    payment.subscription = primary._id;
+    await payment.save();
+  }
 
-  payment.subscription = subscription._id;
-  await payment.save();
-
-  return subscription;
+  return primary;
 }
 
 export async function initiateCoursePayment(
   studentId: string,
-  input: { courseId: string; phoneNumber: string },
+  input: { courseId?: string; courseIds?: string[]; phoneNumber: string },
   meta?: { ip?: string; userAgent?: string },
 ) {
+  await assertMpesaRecipientConfigured();
   await ensureCatalogueSeeded();
 
   const student = await User.findById(studentId);
@@ -134,65 +315,86 @@ export async function initiateCoursePayment(
     throw new ApiError(403, 'Only students can initiate course payments');
   }
 
-  const course = await Course.findById(input.courseId);
-  if (!course || course.status !== 'published') {
-    throw new ApiError(404, 'Course not found');
-  }
-  if (!course.monthlyPriceKes || course.monthlyPriceKes < 1) {
-    throw new ApiError(400, 'Course does not have a valid monthly subscription price');
-  }
-
+  const courseIdList = normalizeCourseIdList(input);
+  const { courses, amount, pricingModel } = await loadPurchasableCourses(studentId, courseIdList);
+  const primary = courses[0];
+  const courseObjectIds = courses.map((c) => c._id);
   const phoneNumber = normalizeMpesaPhone(input.phoneNumber);
 
-  // Amount comes from the database course price — never from the browser
-  const amount = course.monthlyPriceKes;
+  const manualOnly = !env.mpesa.liveEnabled;
 
   const payment = await Payment.create({
     student: studentId,
-    course: course._id,
+    course: primary._id,
+    selectedCourseIds: courseObjectIds,
+    pricingModel,
     amount,
-    currency: course.currency || 'KES',
+    currency: primary.currency || 'KES',
     provider: 'mpesa',
-    mode: env.mpesa.testMode ? 'test' : 'live',
-    verificationMethod: env.mpesa.liveEnabled ? 'daraja' : 'manual',
+    mode: 'manual',
+    verificationMethod: manualOnly ? 'manual' : 'daraja',
     phoneNumber,
     status: 'pending',
   });
 
-  // Pending placeholder — does not grant access (active window required)
-  const existingActive = await Subscription.findOne({
-    student: studentId,
-    course: course._id,
-    status: 'active',
-    expiresAt: { $gt: new Date() },
-  });
-  if (!existingActive) {
-    const existing = await Subscription.findOne({ student: studentId, course: course._id }).sort({
-      updatedAt: -1,
+  await markPendingAccessForCourses(
+    new mongoose.Types.ObjectId(studentId),
+    payment._id,
+    courseObjectIds,
+    pricingModel,
+  );
+
+  if (manualOnly && !env.mpesa.testMode) {
+    await writeAuditLog({
+      actorId: studentId,
+      action: 'payment.initiate.manual',
+      resource: `payment:${payment._id.toString()}`,
+      success: true,
+      ip: meta?.ip,
+      userAgent: meta?.userAgent,
+      metadata: { courseIds: courseIdList, amount, pricingModel },
     });
-    if (existing) {
-      existing.status = 'pending';
-      existing.payment = payment._id;
-      existing.startsAt = new Date();
-      existing.expiresAt = new Date();
-      await existing.save();
-    } else {
-      await Subscription.create({
-        student: studentId,
-        course: course._id,
-        payment: payment._id,
-        status: 'pending',
-        startsAt: new Date(),
-        expiresAt: new Date(),
-      });
-    }
+
+    return {
+      payment: serializePayment({
+        _id: payment._id,
+        amount: payment.amount,
+        currency: payment.currency,
+        status: payment.status,
+        mode: payment.mode,
+        pricingModel: payment.pricingModel,
+        phoneNumber: payment.phoneNumber,
+        createdAt: payment.createdAt,
+        course: {
+          _id: primary._id,
+          title: primary.title,
+          slug: primary.slug,
+          oneTimePriceKes: primary.oneTimePriceKes,
+          monthlyPriceKes: primary.monthlyPriceKes,
+        },
+        selectedCourseIds: courses.map((c) => ({
+          _id: c._id,
+          title: c.title,
+          slug: c.slug,
+          oneTimePriceKes: c.oneTimePriceKes,
+          monthlyPriceKes: c.monthlyPriceKes,
+        })),
+      }),
+      mpesa: {
+        mode: 'manual' as const,
+        checkoutRequestId: '',
+        customerMessage:
+          'Pay via M-Pesa Send Money, then submit your transaction reference for Super Admin verification.',
+        testMode: env.mpesa.testMode,
+      },
+    };
   }
 
   const stk = await initiateStkPush({
     amount,
     phoneNumber,
-    accountReference: course.slug.slice(0, 12),
-    transactionDesc: 'DASI sub',
+    accountReference: primary.slug.slice(0, 12),
+    transactionDesc: 'DASI course',
   });
 
   payment.checkoutRequestId = stk.checkoutRequestId;
@@ -207,7 +409,7 @@ export async function initiateCoursePayment(
     success: true,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
-    metadata: { courseId: course._id.toString(), mode: stk.mode, amount },
+    metadata: { courseIds: courseObjectIds.map(String), mode: stk.mode, amount },
   });
 
   return {
@@ -217,13 +419,27 @@ export async function initiateCoursePayment(
       currency: payment.currency,
       status: payment.status,
       mode: payment.mode,
+      pricingModel: payment.pricingModel,
       phoneNumber: payment.phoneNumber,
       checkoutRequestId: payment.checkoutRequestId,
       mpesaReceiptNumber: payment.mpesaReceiptNumber,
       failureReason: payment.failureReason,
       paidAt: payment.paidAt,
       createdAt: payment.createdAt,
-      course: { _id: course._id, title: course.title, slug: course.slug },
+      course: {
+        _id: primary._id,
+        title: primary.title,
+        slug: primary.slug,
+        oneTimePriceKes: primary.oneTimePriceKes,
+        monthlyPriceKes: primary.monthlyPriceKes,
+      },
+      selectedCourseIds: courses.map((c) => ({
+        _id: c._id,
+        title: c.title,
+        slug: c.slug,
+        oneTimePriceKes: c.oneTimePriceKes,
+        monthlyPriceKes: c.monthlyPriceKes,
+      })),
       student: null,
     }),
     mpesa: {
@@ -236,87 +452,16 @@ export async function initiateCoursePayment(
 }
 
 /**
- * Safaricom STK callback processor.
- * Activates subscription only when ResultCode === 0 and amount matches the stored payment.
+ * Public M-Pesa callbacks cannot activate access.
+ * Daraja confirmation is not implemented, so the body is ignored.
  */
-export async function processMpesaCallback(body: unknown) {
-  const payload = body as {
-    Body?: {
-      stkCallback?: {
-        MerchantRequestID?: string;
-        CheckoutRequestID?: string;
-        ResultCode?: number;
-        ResultDesc?: string;
-        CallbackMetadata?: {
-          Item?: Array<{ Name: string; Value?: string | number }>;
-        };
-      };
-    };
+export async function processMpesaCallback(_body: unknown) {
+  return {
+    activated: false,
+    ignored: true,
   };
-
-  const callback = payload.Body?.stkCallback;
-  if (!callback?.CheckoutRequestID) {
-    throw new ApiError(400, 'Invalid M-Pesa callback payload');
-  }
-
-  const payment = await Payment.findOne({
-    checkoutRequestId: callback.CheckoutRequestID,
-  }).select('+providerPayload');
-
-  if (!payment) {
-    throw new ApiError(404, 'Payment not found for callback');
-  }
-
-  if (payment.status === 'success') {
-    return { alreadyProcessed: true, paymentId: payment._id.toString() };
-  }
-
-  payment.providerPayload = payload as Record<string, unknown>;
-
-  if (callback.ResultCode !== 0) {
-    payment.status = 'failed';
-    payment.failureReason = callback.ResultDesc || 'M-Pesa payment failed';
-    await payment.save();
-    await Subscription.updateMany(
-      { student: payment.student, course: payment.course, status: 'pending' },
-      { $set: { status: 'unpaid' } },
-    );
-    return { success: false, paymentId: payment._id.toString() };
-  }
-
-  const items = callback.CallbackMetadata?.Item ?? [];
-  const amountItem = items.find((i) => i.Name === 'Amount');
-  const receiptItem = items.find((i) => i.Name === 'MpesaReceiptNumber');
-  const callbackAmount = Number(amountItem?.Value);
-
-  if (!Number.isFinite(callbackAmount) || callbackAmount !== payment.amount) {
-    payment.status = 'failed';
-    payment.failureReason = 'Callback amount does not match expected course price';
-    await payment.save();
-    throw new ApiError(400, 'Payment amount mismatch — subscription not activated');
-  }
-
-  payment.status = 'success';
-  payment.mpesaReceiptNumber = String(receiptItem?.Value ?? '');
-  payment.paidAt = new Date();
-  await payment.save();
-
-  await activateSubscriptionFromPayment(payment._id.toString());
-
-  await writeAuditLog({
-    actorId: payment.student.toString(),
-    action: 'payment.success',
-    resource: `payment:${payment._id.toString()}`,
-    success: true,
-    metadata: {
-      amount: payment.amount,
-      receipt: payment.mpesaReceiptNumber,
-      mode: payment.mode,
-    },
-  });
-
-  return { success: true, paymentId: payment._id.toString() };
 }
+
 
 /**
  * Labelled TEST MODE completion — simulates a verified Safaricom success callback.
@@ -360,30 +505,18 @@ export async function completeTestPayment(
       }),
     };
   }
-  if (payment.status === 'failed') {
-    throw new ApiError(400, 'This payment already failed');
+  if (payment.status === 'failed' || payment.status === 'rejected') {
+    throw new ApiError(400, 'This payment can no longer be completed');
+  }
+  if (!payment.checkoutRequestId) {
+    throw new ApiError(400, 'Only isolated test payments can be completed this way');
   }
 
-  // Reuse the same verification path as a real callback
-  const fakeCallback = {
-    Body: {
-      stkCallback: {
-        MerchantRequestID: payment.merchantRequestId,
-        CheckoutRequestID: payment.checkoutRequestId,
-        ResultCode: 0,
-        ResultDesc: 'TEST MODE: simulated verified success',
-        CallbackMetadata: {
-          Item: [
-            { Name: 'Amount', Value: payment.amount },
-            { Name: 'MpesaReceiptNumber', Value: `TEST${Date.now().toString().slice(-8)}` },
-            { Name: 'PhoneNumber', Value: payment.phoneNumber },
-          ],
-        },
-      },
-    },
-  };
-
-  await processMpesaCallback(fakeCallback);
+  payment.status = 'success';
+  payment.mpesaReceiptNumber = `TEST${Date.now().toString().slice(-8)}`;
+  payment.paidAt = new Date();
+  await payment.save();
+  await activateSubscriptionFromPayment(payment._id.toString());
 
   await writeAuditLog({
     actorId: studentId,
@@ -421,16 +554,9 @@ export async function markTestPaymentFailed(paymentId: string, studentId: string
     throw new ApiError(400, 'Only pending payments can be marked failed');
   }
 
-  await processMpesaCallback({
-    Body: {
-      stkCallback: {
-        MerchantRequestID: payment.merchantRequestId,
-        CheckoutRequestID: payment.checkoutRequestId,
-        ResultCode: 1032,
-        ResultDesc: 'TEST MODE: simulated payment failure / cancellation',
-      },
-    },
-  });
+  payment.status = 'failed';
+  payment.failureReason = 'TEST MODE: simulated payment failure';
+  await payment.save();
 
   return { success: false };
 }
@@ -440,16 +566,29 @@ export async function listStudentPayments(studentId: string) {
     .sort({ createdAt: -1 })
     .populate<{ course: { _id: mongoose.Types.ObjectId; title: string; slug: string } }>(
       'course',
-      'title slug',
+      'title slug oneTimePriceKes monthlyPriceKes',
     )
+    .populate<{
+      selectedCourseIds: Array<{
+        _id: mongoose.Types.ObjectId;
+        title: string;
+        slug: string;
+        oneTimePriceKes?: number;
+        monthlyPriceKes?: number;
+      }>;
+    }>('selectedCourseIds', 'title slug oneTimePriceKes monthlyPriceKes')
     .lean();
   return payments.map((p) => serializePayment(p as never));
 }
 
 export async function listStudentSubscriptions(studentId: string) {
-  // Expire stale
   await Subscription.updateMany(
-    { student: studentId, status: 'active', expiresAt: { $lte: new Date() } },
+    {
+      student: studentId,
+      status: 'active',
+      billingType: { $ne: 'one_time' },
+      expiresAt: { $lte: new Date() },
+    },
     { $set: { status: 'expired' } },
   );
 
@@ -467,6 +606,7 @@ export async function listStudentSubscriptions(studentId: string) {
     startsAt: s.startsAt.toISOString(),
     expiresAt: s.expiresAt.toISOString(),
     paymentId: s.payment?.toString(),
+    billingType: s.billingType,
     course: s.course
       ? {
           id: s.course._id.toString(),
@@ -481,7 +621,7 @@ export async function listStudentSubscriptions(studentId: string) {
 export async function getStudentBillingDashboard(studentId: string) {
   await ensureCatalogueSeeded();
   const [courses, subscriptions, payments] = await Promise.all([
-    Course.find({ status: 'published' }).sort({ title: 1 }).lean(),
+    Course.find({ status: 'published', isOfficialCatalogue: true }).sort({ title: 1 }).lean(),
     listStudentSubscriptions(studentId),
     listStudentPayments(studentId),
   ]);
@@ -497,7 +637,10 @@ export async function getStudentBillingDashboard(studentId: string) {
           description: course.description,
           duration: course.duration,
           level: course.level,
+          pricingModel: course.pricingModel,
+          oneTimePriceKes: course.oneTimePriceKes,
           monthlyPriceKes: course.monthlyPriceKes,
+          priceKes: courseUnitPriceKes(course),
           learningOutcomes: course.learningOutcomes,
           topics: course.topics,
           contentOverview: course.contentOverview,
@@ -523,11 +666,20 @@ export async function listAdminPayments() {
     .limit(200)
     .populate<{ course: { _id: mongoose.Types.ObjectId; title: string; slug: string } }>(
       'course',
-      'title slug',
+      'title slug oneTimePriceKes monthlyPriceKes',
     )
+    .populate<{
+      selectedCourseIds: Array<{
+        _id: mongoose.Types.ObjectId;
+        title: string;
+        slug: string;
+        oneTimePriceKes?: number;
+        monthlyPriceKes?: number;
+      }>;
+    }>('selectedCourseIds', 'title slug oneTimePriceKes monthlyPriceKes')
     .populate<{ student: { _id: mongoose.Types.ObjectId; fullName: string; email: string } }>(
       'student',
-      'fullName email',
+      'fullName email phoneNumber',
     )
     .lean();
   return payments.map((p) => serializePayment(p as never));
@@ -535,7 +687,11 @@ export async function listAdminPayments() {
 
 export async function listAdminSubscriptions() {
   await Subscription.updateMany(
-    { status: 'active', expiresAt: { $lte: new Date() } },
+    {
+      status: 'active',
+      billingType: { $ne: 'one_time' },
+      expiresAt: { $lte: new Date() },
+    },
     { $set: { status: 'expired' } },
   );
   const subscriptions = await Subscription.find({})
@@ -636,28 +792,16 @@ export async function getRevenueSummary() {
     failedPayments,
     rejectedPayments,
     mpesaMode: env.mpesa.testMode ? 'test' : 'live',
-    manualRecipient: env.mpesa.manualRecipient,
+    manualRecipient: await resolveRecipientForSummary(),
     verificationLabel: env.mpesa.liveEnabled
       ? 'Daraja callback verification available'
       : 'Manual verification — administrator must verify M-Pesa transaction references',
   };
 }
 
-export function getManualPaymentInstructions() {
-  return {
-    recipient: env.mpesa.manualRecipient,
-    method: 'mpesa_send_money' as const,
-    steps: [
-      'Open M-Pesa on your phone.',
-      'Select Send Money.',
-      `Enter the payment recipient number: ${env.mpesa.manualRecipient}.`,
-      'Enter the amount displayed for your selected course.',
-      'Complete the payment.',
-      'Copy your M-Pesa transaction reference and submit it for verification.',
-    ],
-    notice:
-      'Payment remains pending until an authorised administrator verifies your transaction reference. Course access is not granted by clicking Continue.',
-  };
+async function resolveRecipientForSummary(): Promise<string | null> {
+  const { resolveMpesaRecipient } = await import('../institution/billingPolicy');
+  return resolveMpesaRecipient();
 }
 
 /**
@@ -670,22 +814,19 @@ export async function registerAndPay(
     email: string;
     phoneNumber: string;
     password: string;
-    courseId: string;
+    courseId?: string;
+    courseIds?: string[];
   },
   meta?: { ip?: string; userAgent?: string },
 ) {
+  const { assertPublicRegistrationOpen } = await import('../institution/billingPolicy');
+  await assertPublicRegistrationOpen();
+  await assertMpesaRecipientConfigured();
   await ensureCatalogueSeeded();
 
   const email = input.email.toLowerCase().trim();
   const phoneNumber = normalizeMpesaPhone(input.phoneNumber);
-
-  const course = await Course.findById(input.courseId);
-  if (!course || course.status !== 'published') {
-    throw new ApiError(404, 'Course not found');
-  }
-  if (!course.monthlyPriceKes || course.monthlyPriceKes < 1) {
-    throw new ApiError(400, 'Course does not have a valid monthly subscription price');
-  }
+  const courseIdList = normalizeCourseIdList(input);
 
   let user = await User.findOne({ $or: [{ email }, { phoneNumber }] }).select('+passwordHash');
   let created = false;
@@ -694,7 +835,6 @@ export async function registerAndPay(
     if (user.role !== 'student') {
       throw new ApiError(409, 'This account cannot use student course registration');
     }
-    // Existing student — do not create a duplicate; verify password to attach payment
     const { verifyPassword } = await import('../../utils/password');
     const ok = await verifyPassword(input.password, user.passwordHash);
     if (!ok) {
@@ -721,12 +861,20 @@ export async function registerAndPay(
     created = true;
   }
 
-  const amount = course.monthlyPriceKes;
+  const { courses, amount, pricingModel } = await loadPurchasableCourses(
+    user._id.toString(),
+    courseIdList,
+  );
+  const primary = courses[0];
+  const courseObjectIds = courses.map((c) => c._id);
+
   const payment = await Payment.create({
     student: user._id,
-    course: course._id,
+    course: primary._id,
+    selectedCourseIds: courseObjectIds,
+    pricingModel,
     amount,
-    currency: course.currency || 'KES',
+    currency: primary.currency || 'KES',
     provider: 'mpesa',
     mode: 'manual',
     verificationMethod: 'manual',
@@ -734,28 +882,20 @@ export async function registerAndPay(
     status: 'pending',
   });
 
-  const existingSub = await Subscription.findOne({
-    student: user._id,
-    course: course._id,
-  }).sort({ updatedAt: -1 });
-  if (existingSub && existingSub.status === 'active' && existingSub.expiresAt > new Date()) {
-    // Keep active subscription; new pending payment is for renewal verification
-  } else if (existingSub) {
-    existingSub.status = 'pending';
-    existingSub.payment = payment._id;
-    existingSub.startsAt = new Date();
-    existingSub.expiresAt = new Date();
-    await existingSub.save();
-  } else {
-    await Subscription.create({
-      student: user._id,
-      course: course._id,
-      payment: payment._id,
-      status: 'pending',
-      startsAt: new Date(),
-      expiresAt: new Date(),
-    });
-  }
+  await markPendingAccessForCourses(user._id, payment._id, courseObjectIds, pricingModel);
+
+  await notifyUser(
+    user._id.toString(),
+    'registration_completed',
+    'Registration recorded',
+    'Your account is ready. Course access stays locked until Super Admin verifies your M-Pesa payment.',
+  );
+  await notifyUser(
+    user._id.toString(),
+    'payment_pending',
+    'Payment pending',
+    'Send the monthly subscription total by M-Pesa and submit the transaction reference.',
+  );
 
   await writeAuditLog({
     actorId: user._id.toString(),
@@ -764,7 +904,7 @@ export async function registerAndPay(
     success: true,
     ip: meta?.ip,
     userAgent: meta?.userAgent,
-    metadata: { courseId: course._id.toString(), amount, mode: 'manual' },
+    metadata: { courseIds: courseObjectIds.map(String), amount, mode: 'manual', pricingModel },
   });
 
   return {
@@ -776,15 +916,24 @@ export async function registerAndPay(
       currency: payment.currency,
       status: payment.status,
       mode: payment.mode,
+      pricingModel: payment.pricingModel,
       verificationMethod: payment.verificationMethod,
       phoneNumber: payment.phoneNumber,
       createdAt: payment.createdAt,
       course: {
-        _id: course._id,
-        title: course.title,
-        slug: course.slug,
-        monthlyPriceKes: course.monthlyPriceKes,
+        _id: primary._id,
+        title: primary.title,
+        slug: primary.slug,
+        oneTimePriceKes: primary.oneTimePriceKes,
+        monthlyPriceKes: primary.monthlyPriceKes,
       },
+      selectedCourseIds: courses.map((c) => ({
+        _id: c._id,
+        title: c.title,
+        slug: c.slug,
+        oneTimePriceKes: c.oneTimePriceKes,
+        monthlyPriceKes: c.monthlyPriceKes,
+      })),
       student: {
         _id: user._id,
         fullName: user.fullName,
@@ -792,9 +941,14 @@ export async function registerAndPay(
         phoneNumber: user.phoneNumber,
       },
     }),
+    selectedCourses: courses.map((c) => ({
+      id: c._id.toString(),
+      title: c.title,
+      priceKes: courseUnitPriceKes(c),
+    })),
     instructions: getManualPaymentInstructions(),
     nextStep:
-      'Pay via M-Pesa Send Money, then submit your transaction reference. An administrator will verify before course access is unlocked. Existing students may sign in anytime; unpaid content stays locked.',
+      'Pay via M-Pesa Send Money for the total amount shown, then submit your transaction reference. Super Admin will verify before course access is unlocked.',
   };
 }
 
@@ -802,6 +956,7 @@ export async function submitTransactionReference(
   input: { paymentId: string; transactionReference: string; email: string; phoneNumber: string },
   meta?: { ip?: string; userAgent?: string },
 ) {
+  await assertMpesaRecipientConfigured();
   const payment = await Payment.findById(input.paymentId);
   if (!payment) {
     throw new ApiError(404, 'Payment not found');
@@ -824,7 +979,6 @@ export async function submitTransactionReference(
   const ref = input.transactionReference.trim().toUpperCase();
   const duplicate = await Payment.findOne({
     transactionReference: ref,
-    status: 'success',
     _id: { $ne: payment._id },
   });
   if (duplicate) {
@@ -832,7 +986,15 @@ export async function submitTransactionReference(
   }
 
   payment.transactionReference = ref;
-  await payment.save();
+  try {
+    await payment.save();
+  } catch (error) {
+    const code = typeof error === 'object' && error && 'code' in error ? error.code : undefined;
+    if (code === 11000) {
+      throw new ApiError(409, 'This transaction reference was already submitted');
+    }
+    throw error;
+  }
 
   await writeAuditLog({
     actorId: student._id.toString(),
@@ -884,11 +1046,25 @@ export async function adminVerifyManualPayment(
   payment.mpesaReceiptNumber = payment.transactionReference || payment.mpesaReceiptNumber;
   payment.verifiedBy = new mongoose.Types.ObjectId(adminId);
   payment.verifiedAt = new Date();
-  payment.paidAt = new Date();
+  payment.paidAt = payment.verifiedAt;
   payment.verificationMethod = 'manual';
+  if (meta?.note) payment.verificationNote = meta.note;
   await payment.save();
 
   await activateSubscriptionFromPayment(payment._id.toString());
+
+  await notifyUser(
+    payment.student.toString(),
+    'payment_verified',
+    'Payment verified',
+    'Super Admin verified your payment. Monthly course access is active until the expiry date.',
+  );
+  await notifyUser(
+    payment.student.toString(),
+    'subscription_activated',
+    'Subscription activated',
+    'Your monthly subscription is active from the verification date for one calendar month, or extended if you renewed early.',
+  );
 
   await writeAuditLog({
     actorId: adminId,
@@ -927,9 +1103,19 @@ export async function adminRejectManualPayment(
   payment.verifiedAt = new Date();
   await payment.save();
 
+  const courseIds = payment.selectedCourseIds?.length
+    ? payment.selectedCourseIds
+    : [payment.course];
   await Subscription.updateMany(
-    { student: payment.student, course: payment.course, status: 'pending' },
+    { student: payment.student, course: { $in: courseIds }, status: 'pending' },
     { $set: { status: 'unpaid' } },
+  );
+
+  await notifyUser(
+    payment.student.toString(),
+    'payment_rejected',
+    'Payment rejected',
+    reason || 'Super Admin could not verify this M-Pesa reference. Course access was not granted.',
   );
 
   await writeAuditLog({
@@ -949,7 +1135,9 @@ export async function updateCoursePricing(
   courseId: string,
   input: {
     title?: string;
+    oneTimePriceKes?: number;
     monthlyPriceKes?: number;
+    pricingModel?: 'one_time' | 'monthly';
     description?: string;
     status?: 'draft' | 'published' | 'archived';
     duration?: string;
@@ -963,7 +1151,9 @@ export async function updateCoursePricing(
     throw new ApiError(404, 'Course not found');
   }
   if (input.title !== undefined) course.title = input.title;
+  if (input.oneTimePriceKes !== undefined) course.oneTimePriceKes = input.oneTimePriceKes;
   if (input.monthlyPriceKes !== undefined) course.monthlyPriceKes = input.monthlyPriceKes;
+  if (input.pricingModel !== undefined) course.pricingModel = input.pricingModel;
   if (input.description !== undefined) course.description = input.description;
   if (input.status !== undefined) course.status = input.status;
   if (input.duration !== undefined) course.duration = input.duration;
@@ -982,27 +1172,33 @@ export async function updateCoursePricing(
     id: course._id.toString(),
     title: course.title,
     slug: course.slug,
+    pricingModel: course.pricingModel,
+    oneTimePriceKes: course.oneTimePriceKes,
     monthlyPriceKes: course.monthlyPriceKes,
     description: course.description,
     status: course.status,
     duration: course.duration,
     level: course.level,
+    isOfficialCatalogue: course.isOfficialCatalogue,
   };
 }
 
 export async function listAdminCourses() {
   await ensureCatalogueSeeded();
-  const courses = await Course.find({}).sort({ title: 1 }).lean();
+  const courses = await Course.find({ isOfficialCatalogue: true }).sort({ title: 1 }).lean();
   return courses.map((c) => ({
     id: c._id.toString(),
     title: c.title,
     slug: c.slug,
     description: c.description,
+    pricingModel: c.pricingModel,
+    oneTimePriceKes: c.oneTimePriceKes,
     monthlyPriceKes: c.monthlyPriceKes,
     currency: c.currency,
     status: c.status,
     duration: c.duration,
     level: c.level,
+    isOfficialCatalogue: c.isOfficialCatalogue,
   }));
 }
 

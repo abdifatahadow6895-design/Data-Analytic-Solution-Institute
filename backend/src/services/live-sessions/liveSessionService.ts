@@ -248,6 +248,9 @@ export async function createLiveSession(
     userAgent: meta?.userAgent,
   });
 
+  const { notifyLiveSessionPublished } = await import('../learning/learningService');
+  await notifyLiveSessionPublished(session._id.toString(), input.courseId, input.title);
+
   const populated = await populateSession(session._id.toString());
   if (!populated) {
     throw new ApiError(500, 'Failed to load created session');

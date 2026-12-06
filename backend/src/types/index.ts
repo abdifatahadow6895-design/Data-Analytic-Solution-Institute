@@ -6,7 +6,7 @@ import type { Request } from 'express';
  */
 export type UserRole = 'super_admin' | 'teacher' | 'student';
 
-export type UserStatus = 'active' | 'suspended';
+export type UserStatus = 'active' | 'suspended' | 'pending' | 'rejected';
 
 export const USER_ROLES = {
   SUPER_ADMIN: 'super_admin',

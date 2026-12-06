@@ -1,27 +1,30 @@
-import { Award } from 'lucide-react';
-import { DashboardPage } from '@/components/dashboard/DashboardPage';
-import { DemoBanner } from '@/components/ui/DemoBanner';
-import { Badge } from '@/components/ui/Badge';
-import { EducationalIllustration } from '@/components/branding/EducationalIllustration';
+import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { fetchMyCertificates } from '@/services/learning';
 
 export function CertificatesPage() {
+  const [rows, setRows] = useState<Array<{ id: string; verificationCode: string; issuedAt: string; course: string }>>([]);
+
+  useEffect(() => {
+    void fetchMyCertificates().then(setRows).catch(() => setRows([]));
+  }, []);
+
   return (
-    <DashboardPage
-      title="Certificates"
-      description="Course completion certificates appear here when issuance is enabled."
-      icon={Award}
-    >
-      <DemoBanner>
-        No certificates have been issued. This page will list verified credentials once completion
-        APIs are live.
-      </DemoBanner>
-      <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-violet/30 bg-white p-10 text-center shadow-sm">
-        <EducationalIllustration scene="certificate" className="h-28 w-auto" />
-        <Badge variant="warning">Not issued yet</Badge>
-        <p className="mt-3 max-w-md text-sm text-navy/55">
-          Complete enrolled programmes to earn certificates. Empty state shown until real awards exist.
-        </p>
-      </div>
-    </DashboardPage>
+    <div>
+      <PageHeader
+        title="Certificates"
+        description="Certificates are issued by Super Admin after lessons, assignments and quizzes are complete. Students cannot generate them."
+      />
+      <ul className="space-y-3">
+        {rows.map((row) => (
+          <li key={row.id} className="rounded-xl border border-navy/8 bg-white p-4">
+            <p className="font-semibold text-navy">{row.course}</p>
+            <p className="text-sm text-navy/60">Verification ID {row.verificationCode}</p>
+            <p className="text-xs text-navy/45">{new Date(row.issuedAt).toLocaleString()}</p>
+          </li>
+        ))}
+        {rows.length === 0 ? <p className="text-sm text-navy/50">No certificates issued yet.</p> : null}
+      </ul>
+    </div>
   );
 }

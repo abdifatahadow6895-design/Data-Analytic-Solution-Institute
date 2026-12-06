@@ -33,9 +33,7 @@ export function ContactPage() {
       </p>
 
       <div className="mt-6">
-        <DemoBanner>
-          Phone and email below are placeholders until official contact details are confirmed.
-        </DemoBanner>
+        <DemoBanner>This form checks the message locally. It does not send email.</DemoBanner>
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
@@ -44,21 +42,25 @@ export function ContactPage() {
             <Mail className="mt-0.5 text-royal" size={18} />
             <div>
               <p className="text-sm font-semibold text-navy">Email</p>
-              <p className="mt-1 text-sm text-navy/60">admissions@dasi.example (placeholder)</p>
+              <a href="mailto:Dasiinstitute@gmail.com" className="mt-1 block text-sm text-navy/60 hover:text-royal">
+                Dasiinstitute@gmail.com
+              </a>
             </div>
           </div>
           <div className="flex gap-3 rounded-xl border border-navy/8 bg-white p-5">
             <Phone className="mt-0.5 text-royal" size={18} />
             <div>
               <p className="text-sm font-semibold text-navy">Phone</p>
-              <p className="mt-1 text-sm text-navy/60">+254 700 000 000 (placeholder)</p>
+              <a href="tel:+254715238217" className="mt-1 block text-sm text-navy/60 hover:text-royal">
+                +254715238217
+              </a>
             </div>
           </div>
           <div className="flex gap-3 rounded-xl border border-navy/8 bg-white p-5">
             <MapPin className="mt-0.5 text-royal" size={18} />
             <div>
               <p className="text-sm font-semibold text-navy">Campus</p>
-              <p className="mt-1 text-sm text-navy/60">Nairobi, Kenya (placeholder)</p>
+              <p className="mt-1 text-sm text-navy/60">Dadaab Refugee Camp, Fafi, Garissa County, Kenya.</p>
             </div>
           </div>
         </div>

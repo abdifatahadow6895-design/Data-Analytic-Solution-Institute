@@ -9,6 +9,8 @@ import {
   LayoutDashboard,
   Settings,
   UserCog,
+  ClipboardList,
+  FileText,
   Video,
 } from 'lucide-react';
 import type { NavSection } from '@/types/navigation';
@@ -30,6 +32,8 @@ export const superAdminNav: NavSection[] = [
       { label: 'Payments', path: '/super-admin/payments', icon: CreditCard, status: 'ready' },
       { label: 'Subscriptions', path: '/super-admin/subscriptions', icon: Activity, status: 'ready' },
       { label: 'Live Sessions', path: '/super-admin/live-sessions', icon: Video, status: 'ready' },
+      { label: 'Course PDFs', path: '/super-admin/materials', icon: FileText, status: 'ready' },
+      { label: 'Assessments', path: '/super-admin/assessments', icon: ClipboardList, status: 'ready' },
       { label: 'Reports & Analytics', path: '/super-admin/reports', icon: BarChart3, status: 'ready' },
     ],
   },

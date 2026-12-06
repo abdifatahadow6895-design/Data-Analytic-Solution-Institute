@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -16,51 +16,30 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PublicNavbar } from '@/components/layout/PublicNavbar';
+import { SiteStatusBanner } from '@/components/layout/SiteStatusBanner';
 import { PublicFooter } from '@/components/layout/PublicFooter';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
 import { EducationalIllustration } from '@/components/branding/EducationalIllustration';
 import { Badge } from '@/components/ui/Badge';
 import { DemoBanner } from '@/components/ui/DemoBanner';
-import { DEMO_COURSES, formatKes } from '@/data/demoCourses';
+import { DEMO_COURSES } from '@/data/demoCourses';
+import { fetchPublishedCourses, formatKes, type CourseDto } from '@/services/billing';
+import api from '@/services/api';
 import { DEMO_INSTRUCTORS } from '@/data/demoInstructors';
 import { APP_NAME, APP_SLOGAN } from '@/utils/constants';
 
-const learningPaths = [
-  {
-    title: 'Data Analysis Track',
-    slug: 'data-analytics-fundamentals',
-    blurb: 'Foundations for cleaning, analysing and reporting workplace data.',
-    tone: 'from-violet to-royal',
-  },
-  {
-    title: 'Business Intelligence Track',
-    slug: 'business-intelligence-reporting',
-    blurb: 'Dashboards, KPIs and stakeholder-ready reporting.',
-    tone: 'from-royal to-cyan',
-  },
-  {
-    title: 'Excel for Professionals',
-    slug: 'data-analytics-fundamentals',
-    blurb: 'Spreadsheet analytics for everyday business decisions.',
-    tone: 'from-teal to-green',
-  },
-  {
-    title: 'SQL for Data Analysis',
-    slug: 'sql-for-analysts',
-    blurb: 'Query relational data with confidence.',
-    tone: 'from-orange to-violet',
-  },
-  {
-    title: 'Python for Data Analytics',
-    slug: 'python-for-data-analysis',
-    blurb: 'Automate analysis with Python and Pandas.',
-    tone: 'from-purple to-royal',
-  },
+const pathTones = [
+  'from-violet to-royal',
+  'from-royal to-cyan',
+  'from-teal to-green',
+  'from-orange to-violet',
+  'from-purple to-royal',
+  'from-navy to-violet',
 ] as const;
 
 const stats = [
   { label: 'Learners', value: '—', note: 'Pending' },
-  { label: 'Professional Courses', value: String(DEMO_COURSES.length), note: 'Demo catalogue' },
+  { label: 'Official Courses', value: String(DEMO_COURSES.length), note: 'Monthly catalogue' },
   { label: 'Expert Instructors', value: '—', note: 'Pending approval' },
   { label: 'Completion Rate', value: '—', note: 'Pending' },
   { label: 'Certificates', value: '—', note: 'Pending' },
@@ -73,11 +52,11 @@ const faqs = [
   },
   {
     q: 'How are course fees structured?',
-    a: 'Each course has its own configurable monthly subscription price, managed by Super Admin. Paying for one course does not unlock others.',
+    a: 'DASI has one monthly package. The confirmed price is KSh 5,000 per student per month, whether you select one course or all six. Access is limited to the courses you select, and it stays locked until Super Admin verifies the payment.',
   },
   {
-    q: 'Do you support monthly subscriptions?',
-    a: 'Yes — each course uses an independent monthly subscription with expiry and renewal. Access ends when the subscription expires until you renew.',
+    q: 'Can I buy multiple courses at once?',
+    a: 'Yes. Select any combination of the six courses. The monthly total remains KSh 5,000. It is not charged once per course.',
   },
   {
     q: 'Is M-Pesa payment live?',
@@ -85,11 +64,11 @@ const faqs = [
   },
   {
     q: 'How do live classes work?',
-    a: 'Teachers schedule sessions (for example Google Meet). Students with an active paid subscription join from the student portal.',
+    a: 'Teachers schedule sessions (for example Google Meet). Students with verified access to a course join from the student portal.',
   },
   {
     q: 'How long do I keep course access?',
-    a: 'Access follows the active, verified subscription window for each course you have paid for.',
+    a: 'A new subscription runs for one calendar month from verification, or from the current expiry if you renew early. A course you already hold on a verified one-time enrolment stays available under that earlier arrangement.',
   },
   {
     q: 'Will I receive a certificate?',
@@ -123,10 +102,62 @@ function FaqItem({ question, answer }: { question: string; answer: string }) {
 }
 
 export function LandingPage() {
-  const featured = DEMO_COURSES.slice(0, 6);
+  const [liveCourses, setLiveCourses] = useState<CourseDto[] | null>(null);
+  const [packageLabel, setPackageLabel] = useState('Loading price…');
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [courses, status] = await Promise.all([
+          fetchPublishedCourses(),
+          api.get('/payments/mpesa/status'),
+        ]);
+        if (!cancelled) {
+          setLiveCourses(courses);
+          const amount = status.data?.data?.packagePriceKes as number | undefined;
+          setPackageLabel(
+            amount && amount >= 1
+              ? `${formatKes(amount)} / month package`
+              : 'Monthly package price not available',
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setLiveCourses([]);
+          setPackageLabel('Monthly package price not available');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const featured =
+    liveCourses && liveCourses.length > 0
+      ? liveCourses.map((course) => ({
+          slug: course.slug,
+          title: course.title,
+          summary: course.description,
+          level: course.level,
+          duration: course.duration,
+          topics: course.topics ?? [],
+          priceLabel: packageLabel,
+        }))
+      : DEMO_COURSES.map((course) => ({
+          slug: course.slug,
+          title: course.title,
+          summary: course.summary,
+          level: course.level,
+          duration: course.duration,
+          topics: course.topics,
+          priceLabel: packageLabel,
+        }));
 
   return (
     <div className="min-h-screen bg-white">
+      <SiteStatusBanner />
       {/* Hero — video background with readable overlay */}
       <section className="relative min-h-[100svh] overflow-hidden bg-[#071428]">
         <video
@@ -210,22 +241,22 @@ export function LandingPage() {
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Pathways</p>
           <h2 className="mt-3 text-3xl font-bold text-navy">Popular Learning Paths</h2>
           <p className="mt-3 max-w-2xl text-navy/60">
-            Structured tracks that map to demonstration catalogue programmes.
+            The six official programmes. Open a course to see its monthly price when Super Admin has set one.
           </p>
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {learningPaths.map((path) => (
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {DEMO_COURSES.map((path, index) => (
               <Link
-                key={path.title}
+                key={path.slug}
                 to={`/courses/${path.slug}`}
                 className="group overflow-hidden rounded-2xl border border-navy/8 bg-white shadow-sm shadow-violet/5 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-violet/15"
               >
-                <div className={`h-2 bg-gradient-to-r ${path.tone}`} />
+                <div className={`h-2 bg-gradient-to-r ${pathTones[index % pathTones.length]}`} />
                 <div className="p-5">
                   <Sparkles size={18} className="text-violet" />
                   <h3 className="mt-3 text-sm font-semibold text-navy group-hover:text-violet">
                     {path.title}
                   </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-navy/55">{path.blurb}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-navy/55">{path.summary}</p>
                 </div>
               </Link>
             ))}
@@ -263,8 +294,8 @@ export function LandingPage() {
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet">Catalogue</p>
               <h2 className="mt-3 text-3xl font-bold text-navy">Featured Courses</h2>
               <p className="mt-3 max-w-2xl text-navy/60">
-                Demonstration catalogue for review — not presented as officially approved offerings
-                until verified.
+                Advanced Excel, KoboToolbox, SPSS, Tableau, SQL, and Power BI. The fee is the monthly
+                price configured for that course.
               </p>
             </div>
             <Link to="/courses" className="text-sm font-semibold text-violet hover:underline">
@@ -282,7 +313,7 @@ export function LandingPage() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Badge>{course.level}</Badge>
-                  <Badge variant="warning">Demo</Badge>
+                  <Badge variant="teal">Official</Badge>
                   <Badge variant="muted">{course.topics[0]}</Badge>
                 </div>
                 <h3 className="mt-3 text-lg font-semibold text-navy">{course.title}</h3>
@@ -293,10 +324,7 @@ export function LandingPage() {
                   </li>
                   <li>Skills: {course.topics.slice(0, 3).join(', ')}</li>
                 </ul>
-                <p className="mt-4 text-sm font-semibold text-navy">
-                  {formatKes(course.monthlyPriceKes)}
-                  <span className="font-normal text-navy/50"> / month</span>
-                </p>
+                <p className="mt-4 text-sm font-semibold text-navy">{course.priceLabel}</p>
                 <Link
                   to={`/courses/${course.slug}`}
                   className="mt-4 inline-flex justify-center rounded-md bg-gradient-to-r from-violet to-royal px-4 py-2.5 text-sm font-semibold text-white"

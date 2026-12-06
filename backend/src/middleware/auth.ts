@@ -45,6 +45,10 @@ export async function authenticate(
       next(new ApiError(403, 'Account is suspended'));
       return;
     }
+    if (user.status === 'pending' || user.status === 'rejected') {
+      next(new ApiError(403, 'This account is not approved for access'));
+      return;
+    }
 
     // Database-backed identity — ignore any role claim mismatches by reloading from DB
     req.user = {

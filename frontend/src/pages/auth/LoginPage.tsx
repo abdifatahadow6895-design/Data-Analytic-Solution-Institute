@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
 import { EducationalIllustration } from '@/components/branding/EducationalIllustration';
+import { SiteStatusBanner } from '@/components/layout/SiteStatusBanner';
 import { APP_SLOGAN } from '@/utils/constants';
 import type { UserRole } from '@/types';
 import { roleHomePath } from '@/utils/roles';
@@ -75,7 +76,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-[#eef2ff] via-white to-[#e0f2fe] px-6 py-12">
+    <div className="relative min-h-screen bg-gradient-to-br from-[#eef2ff] via-white to-[#e0f2fe]">
+      <SiteStatusBanner />
+      <div className="flex min-h-screen items-center justify-center overflow-hidden px-6 py-12">
       <div
         aria-hidden
         className="pointer-events-none absolute -left-10 top-16 h-56 w-56 rounded-full bg-violet/20 blur-3xl"
@@ -205,6 +208,7 @@ export function LoginPage() {
             Back to home
           </Link>
         </div>
+      </div>
       </div>
     </div>
   );

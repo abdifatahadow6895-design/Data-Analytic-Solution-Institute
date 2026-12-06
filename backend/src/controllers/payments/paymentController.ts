@@ -23,6 +23,7 @@ import {
   submitTransactionReference,
   updateCoursePricing,
 } from '../../services/payments/paymentService';
+import { updateInstitutionBilling } from '../../services/institution/billingPolicy';
 import { env } from '../../config/env';
 
 function requireUser(req: AuthRequest) {
@@ -103,8 +104,8 @@ export const submitTransactionReferenceHandler = asyncHandler(async (req, res: R
 export const mpesaCallback = asyncHandler(async (req, res: Response) => {
   const result = await processMpesaCallback(req.body);
   res.status(200).json({
-    ResultCode: 0,
-    ResultDesc: 'Accepted',
+    success: true,
+    message: 'Callback ignored. Course access is not changed.',
     data: result,
   });
 });
@@ -130,19 +131,31 @@ export const testFailPayment = asyncHandler(async (req: AuthRequest, res: Respon
 });
 
 export const mpesaStatus = asyncHandler(async (_req, res: Response) => {
+  const instructions = await getManualPaymentInstructions();
   res.status(200).json({
     success: true,
     message: 'M-Pesa integration status',
     data: {
       mode: env.mpesa.liveEnabled ? 'live' : 'manual',
       liveEnabled: env.mpesa.liveEnabled,
-      manualRecipient: env.mpesa.manualRecipient,
-      instructions: getManualPaymentInstructions(),
-      notice: env.mpesa.liveEnabled
-        ? 'Live M-Pesa Daraja STK push is enabled alongside manual Send Money verification.'
-        : 'MANUAL VERIFICATION: Students pay via M-Pesa Send Money. Administrators verify transaction references before course access is unlocked. Daraja credentials are not fully configured.',
+      testMode: env.mpesa.testMode,
+      manualRecipient: instructions.recipient,
+      recipientConfigured: instructions.configured,
+      packagePriceKes: instructions.packagePriceKes,
+      instructions,
+      notice: instructions.configured
+        ? env.mpesa.liveEnabled
+          ? 'Live M-Pesa Daraja STK push is enabled alongside manual Send Money verification.'
+          : 'MANUAL VERIFICATION: Students pay the monthly package by M-Pesa Send Money. Super Admin verifies the transaction reference before course access is unlocked.'
+        : instructions.notice,
     },
   });
+});
+
+export const adminUpdatePackage = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const user = requireUser(req);
+  const settings = await updateInstitutionBilling(req.body, user.id);
+  res.status(200).json({ success: true, message: 'Monthly package settings saved', data: settings });
 });
 
 export const adminPayments = asyncHandler(async (_req: AuthRequest, res: Response) => {

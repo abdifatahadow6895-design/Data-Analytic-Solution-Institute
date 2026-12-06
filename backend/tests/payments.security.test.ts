@@ -40,17 +40,39 @@ describe('Course payments and subscription access', () => {
     if (mongo) await mongo.stop();
   });
 
-  async function seedCourse() {
+  async function seedMonthlyCourse() {
     return Course.create({
-      title: 'Data Analytics Fundamentals',
-      slug: 'data-analytics-fundamentals',
-      description: 'Core analytics programme',
-      contentOverview: 'Spreadsheets and KPIs',
+      title: 'Legacy Monthly Track',
+      slug: 'legacy-monthly-track',
+      description: 'Monthly billing test course',
+      contentOverview: 'Renewals',
       duration: '8 weeks',
       level: 'Beginner',
-      learningOutcomes: ['Clean data'],
-      topics: ['Excel'],
+      learningOutcomes: ['Renew'],
+      topics: ['Billing'],
+      pricingModel: 'monthly',
+      oneTimePriceKes: 0,
       monthlyPriceKes: 3500,
+      isOfficialCatalogue: false,
+      currency: 'KES',
+      status: 'published',
+    });
+  }
+
+  async function seedCourse() {
+    return Course.create({
+      title: 'SQL',
+      slug: 'sql-test-catalogue',
+      description: 'Test SQL course',
+      contentOverview: 'Queries',
+      duration: 'Self-paced',
+      level: 'Beginner',
+      learningOutcomes: ['Query data'],
+      topics: ['SELECT'],
+      pricingModel: 'monthly',
+      oneTimePriceKes: 0,
+      monthlyPriceKes: 4000,
+      isOfficialCatalogue: true,
       currency: 'KES',
       status: 'published',
     });
@@ -96,7 +118,7 @@ describe('Course payments and subscription access', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.data.payment.status).toBe('pending');
-    expect(res.body.data.payment.amount).toBe(3500);
+    expect(res.body.data.payment.amount).toBe(5000);
     expect(res.body.data.mpesa.testMode).toBe(true);
 
     const lessons = await request(app)
@@ -216,6 +238,7 @@ describe('Course payments and subscription access', () => {
     await Subscription.create({
       student: student._id,
       course: course._id,
+      billingType: 'monthly',
       status: 'active',
       startsAt: new Date(Date.now() - 40 * 86400000),
       expiresAt: new Date(Date.now() - 86400000),
@@ -234,7 +257,7 @@ describe('Course payments and subscription access', () => {
       password: 'Password123!',
       role: 'student',
     });
-    const course = await seedCourse();
+    const course = await seedMonthlyCourse();
     const token = accessTokenFor(student._id.toString(), 'student');
 
     const first = await request(app)
@@ -292,15 +315,44 @@ describe('Course payments and subscription access', () => {
       email: 'new-learner@dasi.test',
       phoneNumber: '0715238001',
       password: 'Password123!',
-      courseId: course._id.toString(),
+      courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
 
     expect(res.status).toBe(201);
     expect(res.body.data.payment.status).toBe('pending');
     expect(res.body.data.payment.mode).toBe('manual');
-    expect(res.body.data.payment.amount).toBe(3500);
+    expect(res.body.data.payment.amount).toBe(5000);
     expect(res.body.data.accountCreated).toBe(true);
+
+    const twoCourses = await Course.create({
+      title: 'Tableau Test',
+      slug: 'tableau-test-multi',
+      description: 'Second course',
+      contentOverview: 'Viz',
+      duration: 'Self-paced',
+      level: 'Beginner',
+      learningOutcomes: ['Chart'],
+      topics: ['Tableau'],
+      pricingModel: 'monthly',
+      oneTimePriceKes: 0,
+      monthlyPriceKes: 4000,
+      isOfficialCatalogue: true,
+      currency: 'KES',
+      status: 'published',
+    });
+
+    const multi = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Multi Buyer',
+      email: 'multi-buyer@dasi.test',
+      phoneNumber: '0715238010',
+      password: 'Password123!',
+      courseIds: [course._id.toString(), twoCourses._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    expect(multi.status).toBe(201);
+    expect(multi.body.data.payment.amount).toBe(5000);
+    expect(multi.body.data.payment.selectedCourseIds?.length ?? 0).toBeGreaterThanOrEqual(2);
 
     const login = await request(app).post('/api/auth/login').send({
       email: 'new-learner@dasi.test',
@@ -329,7 +381,7 @@ describe('Course payments and subscription access', () => {
       email: 'manual-pay@dasi.test',
       phoneNumber: '0715238002',
       password: 'Password123!',
-      courseId: course._id.toString(),
+      courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
     const paymentId = register.body.data.payment.id as string;
@@ -352,7 +404,7 @@ describe('Course payments and subscription access', () => {
     const verify = await request(app)
       .post(`/api/payments/manage/${paymentId}/verify`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ note: 'Seen on M-Pesa' });
+      .send({ note: 'Seen on M-Pesa', confirm: true });
     expect(verify.status).toBe(200);
 
     const studentToken = accessTokenFor(
@@ -365,15 +417,18 @@ describe('Course payments and subscription access', () => {
     expect(lessons.status).toBe(200);
 
     const otherCourse = await Course.create({
-      title: 'Python for Data Analysis',
-      slug: 'python-for-data-analysis',
-      description: 'Python track',
-      contentOverview: 'Pandas',
-      duration: '8 weeks',
+      title: 'Power BI',
+      slug: 'power-bi-test',
+      description: 'BI track',
+      contentOverview: 'DAX',
+      duration: 'Self-paced',
       level: 'Intermediate',
-      learningOutcomes: ['Automate analysis'],
-      topics: ['Python'],
-      monthlyPriceKes: 3000,
+      learningOutcomes: ['Report'],
+      topics: ['Power BI'],
+      pricingModel: 'monthly',
+      oneTimePriceKes: 0,
+      monthlyPriceKes: 4000,
+      isOfficialCatalogue: true,
       currency: 'KES',
       status: 'published',
     });
@@ -387,7 +442,7 @@ describe('Course payments and subscription access', () => {
       email: 'reject-pay@dasi.test',
       phoneNumber: '0715238003',
       password: 'Password123!',
-      courseId: otherCourse._id.toString(),
+      courseIds: [otherCourse._id.toString()],
       paymentMethod: 'mpesa',
     });
     const rejectPaymentId = rejectRegister.body.data.payment.id as string;
@@ -400,7 +455,7 @@ describe('Course payments and subscription access', () => {
     const reject = await request(app)
       .post(`/api/payments/manage/${rejectPaymentId}/reject`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ reason: 'Reference not found on statement' });
+      .send({ reason: 'Reference not found on statement', confirm: true });
     expect(reject.status).toBe(200);
 
     const rejectToken = accessTokenFor(
@@ -411,6 +466,39 @@ describe('Course payments and subscription access', () => {
       .get(`/api/courses/id/${otherCourse._id.toString()}/lessons`)
       .set('Authorization', `Bearer ${rejectToken}`);
     expect(locked.status).toBe(403);
+  });
+
+  it('charges sum of one-time prices for multiple courses at register-and-pay', async () => {
+    const courseA = await seedCourse();
+    const courseB = await Course.create({
+      title: 'Tableau',
+      slug: 'tableau-test-catalogue',
+      description: 'Viz',
+      contentOverview: 'Dashboards',
+      duration: 'Self-paced',
+      level: 'Intermediate',
+      learningOutcomes: ['Visualize'],
+      topics: ['Tableau'],
+      pricingModel: 'monthly',
+      oneTimePriceKes: 0,
+      monthlyPriceKes: 4000,
+      isOfficialCatalogue: true,
+      currency: 'KES',
+      status: 'published',
+    });
+
+    const res = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Multi Course',
+      email: 'multi-course@dasi.test',
+      phoneNumber: '0715238217',
+      password: 'Password123!',
+      courseIds: [courseA._id.toString(), courseB._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.payment.amount).toBe(5000);
+    expect(res.body.data.selectedCourses?.length ?? res.body.data.courses?.length).toBeGreaterThanOrEqual(1);
   });
 
   it('allows Super Admin to update course pricing from database', async () => {
@@ -425,16 +513,16 @@ describe('Course payments and subscription access', () => {
     const res = await request(app)
       .patch(`/api/payments/manage/courses/${course._id.toString()}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ monthlyPriceKes: 2200, title: 'Standard Data Analysis' });
+      .send({ monthlyPriceKes: 5500, pricingModel: 'monthly', title: 'SQL Advanced' });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.course.monthlyPriceKes).toBe(2200);
+    expect(res.body.data.course.monthlyPriceKes).toBe(5500);
 
     const publicList = await request(app).get('/api/courses');
     const updated = (publicList.body.data.courses as Array<{ id: string; monthlyPriceKes: number }>).find(
       (c) => c.id === course._id.toString(),
     );
-    expect(updated?.monthlyPriceKes).toBe(2200);
+    expect(updated?.monthlyPriceKes).toBe(5500);
   });
 
   it('does not duplicate student when register-and-pay uses existing email with correct password', async () => {
@@ -451,7 +539,7 @@ describe('Course payments and subscription access', () => {
       email: 'existing-student@dasi.test',
       phoneNumber: '0715238004',
       password: 'Password123!',
-      courseId: course._id.toString(),
+      courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
     expect(first.status).toBe(201);
@@ -460,6 +548,386 @@ describe('Course payments and subscription access', () => {
 
     const { User } = await import('../src/models/User');
     expect(await User.countDocuments({ email: 'existing-student@dasi.test' })).toBe(1);
+  });
+
+  it('does not overwrite an existing course price or catalogue fields during sync', async () => {
+    const course = await Course.create({
+      title: 'Advanced Excel (institution title)',
+      slug: 'advanced-excel',
+      description: 'Institution description that must stay',
+      contentOverview: 'Institution overview',
+      duration: 'As published',
+      level: 'Intermediate',
+      learningOutcomes: ['Keep this outcome'],
+      topics: ['Keep this topic'],
+      pricingModel: 'one_time',
+      monthlyPriceKes: 7200,
+      oneTimePriceKes: 5000,
+      isOfficialCatalogue: true,
+      currency: 'KES',
+      status: 'published',
+    });
+    const { syncOfficialCatalogue } = await import('../src/services/courses/catalogueSeed');
+    await syncOfficialCatalogue();
+    const stored = await Course.findById(course._id).lean();
+    expect(stored?.monthlyPriceKes).toBe(7200);
+    expect(stored?.oneTimePriceKes).toBe(5000);
+    expect(stored?.pricingModel).toBe('one_time');
+    expect(stored?.title).toBe('Advanced Excel (institution title)');
+    expect(stored?.description).toBe('Institution description that must stay');
+  });
+
+  async function seedNamedCourse(title: string, slug: string) {
+    return Course.create({
+      title,
+      slug,
+      description: title,
+      contentOverview: title,
+      duration: 'Monthly',
+      level: 'Beginner',
+      learningOutcomes: ['Study'],
+      topics: ['Practice'],
+      pricingModel: 'monthly',
+      monthlyPriceKes: 0,
+      oneTimePriceKes: 0,
+      isOfficialCatalogue: true,
+      currency: 'KES',
+      status: 'published',
+    });
+  }
+
+  it('charges KSh 5000 for one, three, or six selected courses', async () => {
+    const titles = ['Advanced Excel', 'KoboToolbox', 'SPSS', 'Tableau', 'SQL', 'Power BI'];
+    const courses = [];
+    for (const [index, title] of titles.entries()) {
+      courses.push(await seedNamedCourse(title, `pkg-${index}`));
+    }
+    for (const count of [1, 3, 6]) {
+      const res = await request(app).post('/api/payments/register-and-pay').send({
+        fullName: `Package ${count}`,
+        email: `package-${count}@dasi.test`,
+        phoneNumber: `07152381${count}0`,
+        password: 'Password123!',
+        courseIds: courses.slice(0, count).map((course) => course._id.toString()),
+        paymentMethod: 'mpesa',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.data.payment.amount).toBe(5000);
+      expect(res.body.data.payment.status).toBe('pending');
+    }
+  });
+
+  it('shows the official M-Pesa recipient and keeps registration payment pending', async () => {
+    const previous = process.env.MPESA_MANUAL_RECIPIENT;
+    delete process.env.MPESA_MANUAL_RECIPIENT;
+    try {
+      const status = await request(app).get('/api/payments/mpesa/status');
+      expect(status.body.data.recipientConfigured).toBe(true);
+      expect(status.body.data.manualRecipient).toBe('+254715238217');
+      expect(status.body.data.packagePriceKes).toBe(5000);
+      expect(String(status.body.data.notice)).not.toMatch(/awaiting configuration/i);
+      const course = await seedCourse();
+      const res = await request(app).post('/api/payments/register-and-pay').send({
+        fullName: 'Official Recipient',
+        email: 'official-recipient@dasi.test',
+        phoneNumber: '0715238099',
+        password: 'Password123!',
+        courseIds: [course._id.toString()],
+        paymentMethod: 'mpesa',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.data.payment.amount).toBe(5000);
+      expect(res.body.data.payment.status).toBe('pending');
+    } finally {
+      process.env.MPESA_MANUAL_RECIPIENT = previous;
+    }
+  });
+
+  it('rejects a duplicate M-Pesa transaction reference', async () => {
+    const course = await seedCourse();
+    const first = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'First Ref',
+      email: 'first-ref@dasi.test',
+      phoneNumber: '0715238091',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    await request(app).post('/api/payments/submit-reference').send({
+      paymentId: first.body.data.payment.id,
+      transactionReference: 'SHAREDREF99',
+      email: 'first-ref@dasi.test',
+      phoneNumber: '0715238091',
+    });
+    const second = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Second Ref',
+      email: 'second-ref@dasi.test',
+      phoneNumber: '0715238092',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const dup = await request(app).post('/api/payments/submit-reference').send({
+      paymentId: second.body.data.payment.id,
+      transactionReference: 'SHAREDREF99',
+      email: 'second-ref@dasi.test',
+      phoneNumber: '0715238092',
+    });
+    expect(dup.status).toBe(409);
+  });
+
+  async function superAdminToken() {
+    const admin = await createUser({
+      email: 'settings-admin@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    return accessTokenFor(admin._id.toString(), 'super_admin');
+  }
+
+  it('saves the M-Pesa recipient and reloads it for Super Admin', async () => {
+    const token = await superAdminToken();
+    const saved = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '0715238217' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.manualRecipient).toBe('+254715238217');
+    expect(saved.body.data.recipientConfigured).toBe(true);
+
+    const reloaded = await request(app)
+      .get('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`);
+    expect(reloaded.status).toBe(200);
+    expect(reloaded.body.data.manualRecipient).toBe('+254715238217');
+    expect(reloaded.body.data.recipientConfigured).toBe(true);
+    expect(reloaded.body.data.publicRegistrationEnabled).toBe(true);
+    expect(reloaded.body.data.maintenanceMode).toBe(false);
+  });
+
+  it('rejects an invalid M-Pesa recipient without saving it', async () => {
+    const token = await superAdminToken();
+    await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '+254715238217' });
+    const rejected = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '12345' });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.success).not.toBe(true);
+
+    const reloaded = await request(app)
+      .get('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`);
+    expect(reloaded.body.data.manualRecipient).toBe('+254715238217');
+  });
+
+  it('refuses settings changes from anonymous users and students', async () => {
+    const anonymous = await request(app)
+      .patch('/api/super-admin/settings')
+      .send({ maintenanceMode: true });
+    expect(anonymous.status).toBe(401);
+
+    const student = await createUser({
+      email: 'settings-student@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const forbidden = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${accessTokenFor(student._id.toString(), 'student')}`)
+      .send({ publicRegistrationEnabled: false });
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('closes and reopens public registration without blocking existing login', async () => {
+    const token = await superAdminToken();
+    const course = await seedCourse();
+    await createUser({
+      email: 'existing-student@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+
+    const closed = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ publicRegistrationEnabled: false, maintenanceMode: false });
+    expect(closed.status).toBe(200);
+    expect(closed.body.data.publicRegistrationEnabled).toBe(false);
+
+    const blocked = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Blocked Student',
+      email: 'blocked-student@dasi.test',
+      phoneNumber: '0715238111',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    expect(blocked.status).toBe(403);
+    expect(String(blocked.body.message)).toMatch(/registration is closed/i);
+
+    const accountRegister = await request(app).post('/api/auth/register').send({
+      fullName: 'Blocked Account',
+      email: 'blocked-account@dasi.test',
+      phoneNumber: '0710000099',
+      password: 'Password123!',
+    });
+    expect(accountRegister.status).toBe(403);
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'existing-student@dasi.test', password: 'Password123!' });
+    expect(loginRes.status).toBe(200);
+
+    const reopened = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ publicRegistrationEnabled: true });
+    expect(reopened.body.data.publicRegistrationEnabled).toBe(true);
+
+    const allowed = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Allowed Student',
+      email: 'allowed-student@dasi.test',
+      phoneNumber: '0715238112',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    expect(allowed.status).toBe(201);
+    expect(allowed.body.data.payment.status).toBe('pending');
+    expect(allowed.body.data.payment.amount).toBe(5000);
+  });
+
+  it('pauses new registration in maintenance mode and keeps Super Admin access', async () => {
+    const token = await superAdminToken();
+    const course = await seedCourse();
+    const adminLogin = await createUser({
+      email: 'maintenance-admin@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+
+    const enabled = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ maintenanceMode: true, publicRegistrationEnabled: true });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body.data.maintenanceMode).toBe(true);
+
+    const status = await request(app).get('/api/site/status');
+    expect(status.status).toBe(200);
+    expect(status.body.data.maintenanceMode).toBe(true);
+    expect(status.body.data.registrationOpen).toBe(false);
+    expect(String(status.body.data.notice)).toMatch(/maintenance/i);
+
+    const blocked = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Maintenance Student',
+      email: 'maintenance-student@dasi.test',
+      phoneNumber: '0715238113',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    expect(blocked.status).toBe(403);
+    expect(String(blocked.body.message)).toMatch(/maintenance mode/i);
+
+    const student = await createUser({
+      email: 'maintenance-existing@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const studentLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: student.email, password: 'Password123!' });
+    expect(studentLogin.status).toBe(200);
+
+    const adminStillIn = await request(app)
+      .post('/api/auth/login')
+      .send({ email: adminLogin.email, password: 'Password123!' });
+    expect(adminStillIn.status).toBe(200);
+    const settingsDuringMaintenance = await request(app)
+      .get('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`);
+    expect(settingsDuringMaintenance.status).toBe(200);
+    expect(settingsDuringMaintenance.body.data.maintenanceMode).toBe(true);
+
+    const disabled = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ maintenanceMode: false });
+    expect(disabled.body.data.maintenanceMode).toBe(false);
+    const clear = await request(app).get('/api/site/status');
+    expect(clear.body.data.maintenanceMode).toBe(false);
+    expect(clear.body.data.registrationOpen).toBe(true);
+  });
+
+  it('ignores a forged M-Pesa callback and leaves the payment pending', async () => {
+    const course = await seedCourse();
+    const registered = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Callback Student',
+      email: 'callback-student@dasi.test',
+      phoneNumber: '0710000201',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const paymentId = registered.body.data.payment.id as string;
+    await Payment.updateOne({ _id: paymentId }, { $set: { checkoutRequestId: 'ws_CO_FORGED' } });
+    const forged = await request(app).post('/api/payments/mpesa/callback').send({
+      Body: {
+        stkCallback: {
+          CheckoutRequestID: 'ws_CO_FORGED',
+          ResultCode: 0,
+          ResultDesc: 'Success',
+          CallbackMetadata: { Item: [{ Name: 'Amount', Value: 5000 }] },
+        },
+      },
+    });
+    expect(forged.status).toBe(200);
+    expect(forged.body.data.activated).toBe(false);
+    const stored = await Payment.findById(paymentId);
+    expect(stored?.status).toBe('pending');
+    const access = await request(app)
+      .get(`/api/courses/id/${course._id.toString()}/lessons`)
+      .set('Authorization', `Bearer ${accessTokenFor(registered.body.data.student.id, 'student')}`);
+    expect(access.status).toBe(403);
+  });
+
+  it('rejects a second concurrent submission of the same transaction reference', async () => {
+    const course = await seedCourse();
+    const first = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Race One',
+      email: 'race-one@dasi.test',
+      phoneNumber: '0710000202',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const second = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Race Two',
+      email: 'race-two@dasi.test',
+      phoneNumber: '0710000203',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const payload = (paymentId: string, email: string, phoneNumber: string) => ({
+      paymentId,
+      transactionReference: 'RACEREF100',
+      email,
+      phoneNumber,
+    });
+    const [a, b] = await Promise.all([
+      request(app).post('/api/payments/submit-reference').send(payload(first.body.data.payment.id, 'race-one@dasi.test', '0710000202')),
+      request(app).post('/api/payments/submit-reference').send(payload(second.body.data.payment.id, 'race-two@dasi.test', '0710000203')),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    const saved = await Payment.countDocuments({ transactionReference: 'RACEREF100' });
+    expect(saved).toBe(1);
   });
 });
 

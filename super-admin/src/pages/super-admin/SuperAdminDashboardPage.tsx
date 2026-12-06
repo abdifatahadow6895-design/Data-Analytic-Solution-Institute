@@ -8,24 +8,10 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import { DemoBanner } from '@/components/ui/DemoBanner';
 import { Badge } from '@/components/ui/Badge';
-import { DataTable, StatusBadge, type DataColumn } from '@/components/ui/DataTable';
-import { BarChart, DonutChart, LineChart } from '@/components/charts/SimpleCharts';
+import { DonutChart } from '@/components/charts/SimpleCharts';
 import api from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
-import {
-  DEMO_AUDIT,
-  DEMO_PAYMENTS,
-  DEMO_STUDENTS,
-  DEMO_TEACHERS,
-} from '@/data/demoPlatform';
-import { DEMO_COURSES } from '@/data/demoCourses';
-import {
-  DEMO_COURSE_PERFORMANCE,
-  DEMO_ENROLLMENT_TREND,
-  DEMO_REVENUE_TREND,
-} from '@/data/demoLearning';
 
 interface LiveStats {
   totalUsers: number;
@@ -34,14 +20,6 @@ interface LiveStats {
   suspendedAccounts: number;
   superAdmins: number;
 }
-
-const paymentColumns: DataColumn<(typeof DEMO_PAYMENTS)[number]>[] = [
-  { key: 'student', header: 'Student', render: (r) => r.student },
-  { key: 'course', header: 'Course', render: (r) => r.course },
-  { key: 'amount', header: 'Amount', render: (r) => r.amount },
-  { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-  { key: 'date', header: 'Date', render: (r) => r.date },
-];
 
 function DarkKpi({
   label,
@@ -98,9 +76,7 @@ export function SuperAdminDashboardPage() {
         }
       } catch {
         if (!cancelled) {
-          setStatsNote(
-            'Could not load live Super Admin stats. Demonstration metrics shown below.',
-          );
+          setStatsNote('Live user counts are unavailable.');
         }
       }
     })();
@@ -110,13 +86,10 @@ export function SuperAdminDashboardPage() {
     };
   }, [isAuthenticated, isPreview]);
 
-  const teacherCount = liveStats?.teachers ?? DEMO_TEACHERS.length;
-  const studentCount = liveStats?.students ?? DEMO_STUDENTS.length;
-  const superAdminCount = liveStats?.superAdmins ?? 1;
-  const userCount =
-    liveStats?.totalUsers ?? DEMO_TEACHERS.length + DEMO_STUDENTS.length + superAdminCount;
-  const demoRevenue =
-    DEMO_PAYMENTS.filter((p) => p.status === 'success').length * 4000;
+  const teacherCount = liveStats?.teachers;
+  const studentCount = liveStats?.students;
+  const superAdminCount = liveStats?.superAdmins;
+  const userCount = liveStats?.totalUsers;
 
   return (
     <div className="space-y-6">
@@ -150,66 +123,58 @@ export function SuperAdminDashboardPage() {
         </svg>
       </section>
 
-      <DemoBanner tone="dark">{statsNote}</DemoBanner>
+      {statsNote ? <p className="text-sm text-slate-300">{statsNote}</p> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <DarkKpi label="Total Users" value={String(userCount)} icon={Users} accent="#8B5CF6" hint="Platform-wide" />
-        <DarkKpi label="Total Courses" value={String(DEMO_COURSES.length)} icon={BookOpen} accent="#3B82F6" hint="Demo catalogue" />
-        <DarkKpi label="Enrolments" value={String(studentCount)} icon={GraduationCap} accent="#22D3EE" hint="Demo / live mix" />
+        <DarkKpi
+          label="Total Users"
+          value={userCount === undefined ? '—' : String(userCount)}
+          icon={Users}
+          accent="#8B5CF6"
+          hint={liveStats ? 'Live directory count' : 'Live count not loaded'}
+        />
+        <DarkKpi
+          label="Courses"
+          value="—"
+          icon={BookOpen}
+          accent="#3B82F6"
+          hint="Open Courses for the live catalogue"
+        />
+        <DarkKpi
+          label="Students"
+          value={studentCount === undefined ? '—' : String(studentCount)}
+          icon={GraduationCap}
+          accent="#22D3EE"
+          hint={liveStats ? 'Live student accounts' : 'Live count not loaded'}
+        />
         <DarkKpi
           label="Revenue"
-          value={`KES ${demoRevenue.toLocaleString()}`}
+          value="—"
           icon={CreditCard}
           accent="#F97316"
-          hint="Demo success × sample"
+          hint="Not calculated. Open Payments for live records."
         />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5 xl:col-span-2">
-          <h2 className="text-sm font-semibold text-white">Enrolments Overview</h2>
-          <p className="mb-4 text-xs text-slate-500">Monthly enrolment volume (demo)</p>
-          <LineChart
-            labels={DEMO_ENROLLMENT_TREND.labels}
-            values={DEMO_ENROLLMENT_TREND.values}
-            color="#A78BFA"
-            dark
-          />
+          <h2 className="text-sm font-semibold text-white">Enrolments and revenue</h2>
+          <p className="mt-2 text-sm text-slate-400">
+            Sample charts have been removed. Open Enrolments and Payments for the records stored in the database.
+          </p>
         </section>
         <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5">
-          <h2 className="text-sm font-semibold text-white">Users by Role</h2>
-          <p className="mb-4 text-xs text-slate-500">Directory mix</p>
+          <h2 className="text-sm font-semibold text-white">Users by role</h2>
+          <p className="mb-4 text-xs text-slate-500">
+            {liveStats ? 'Live directory counts' : 'Live counts not loaded'}
+          </p>
           <DonutChart
             dark
             segments={[
-              { label: 'Students', value: studentCount, color: '#22D3EE' },
-              { label: 'Teachers', value: teacherCount, color: '#8B5CF6' },
-              { label: 'Super Admins', value: superAdminCount, color: '#F5C518' },
+              { label: 'Students', value: studentCount ?? 0, color: '#22D3EE' },
+              { label: 'Teachers', value: teacherCount ?? 0, color: '#8B5CF6' },
+              { label: 'Super Admins', value: superAdminCount ?? 0, color: '#F5C518' },
             ]}
-          />
-        </section>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5">
-          <h2 className="text-sm font-semibold text-white">Course Performance</h2>
-          <p className="mb-4 text-xs text-slate-500">Relative engagement (demo)</p>
-          <BarChart
-            labels={DEMO_COURSE_PERFORMANCE.labels}
-            values={DEMO_COURSE_PERFORMANCE.values}
-            color="#8B5CF6"
-            secondaryColor="#22D3EE"
-            dark
-          />
-        </section>
-        <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5">
-          <h2 className="text-sm font-semibold text-white">Revenue & Growth</h2>
-          <p className="mb-4 text-xs text-slate-500">Indexed monthly samples (demo)</p>
-          <LineChart
-            labels={DEMO_REVENUE_TREND.labels}
-            values={DEMO_REVENUE_TREND.values}
-            color="#F97316"
-            dark
           />
         </section>
       </div>
@@ -217,29 +182,31 @@ export function SuperAdminDashboardPage() {
       <div className="grid gap-4 xl:grid-cols-5">
         <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5 xl:col-span-3">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Recent Activity / Payments</h2>
+            <h2 className="text-sm font-semibold text-white">Payments</h2>
             <Link to="/super-admin/payments" className="text-xs font-semibold text-violet-300">
-              Payments →
+              Open live payments →
             </Link>
           </div>
-          <DataTable columns={paymentColumns} rows={DEMO_PAYMENTS} rowKey={(r) => r.id} tone="dark" />
+          <p className="text-sm text-slate-400">
+            Sample payment rows have been removed from this page so they are not read as receipts.
+            Pending and verified payments are listed only on the Payments screen.
+          </p>
         </section>
         <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5 xl:col-span-2">
           <h2 className="text-sm font-semibold text-white">System Health</h2>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
               <span>API</span>
-              <Badge variant="teal">Operational</Badge>
+              <Badge variant="warning">Not checked</Badge>
             </li>
             <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
               <span>Auth service</span>
-              <Badge variant="teal">Operational</Badge>
+              <Badge variant="warning">Not checked</Badge>
             </li>
             <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
               <span>Suspended accounts</span>
               <strong className="text-white">
-                {liveStats?.suspendedAccounts ??
-                  DEMO_STUDENTS.filter((s) => s.status === 'suspended').length}
+                {liveStats ? liveStats.suspendedAccounts : '—'}
               </strong>
             </li>
             <li className="flex justify-between text-slate-300">
@@ -267,24 +234,10 @@ export function SuperAdminDashboardPage() {
       </div>
 
       <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5">
-        <h2 className="text-sm font-semibold text-white">Audit trail (demo)</h2>
-        <ul className="mt-4 divide-y divide-white/5">
-          {DEMO_AUDIT.map((event) => (
-            <li
-              key={event.id}
-              className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <p className="text-sm font-medium text-white">{event.action}</p>
-                <p className="text-xs text-slate-500">{event.actor}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <StatusBadge status={event.success ? 'success' : 'failed'} />
-                <span className="text-xs text-slate-500">{event.at}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <h2 className="text-sm font-semibold text-white">Audit log</h2>
+        <p className="mt-2 text-sm text-slate-400">
+          A live audit browser is not available on this screen. The API still writes audit events for sign-in, payments, and settings changes.
+        </p>
       </section>
     </div>
   );

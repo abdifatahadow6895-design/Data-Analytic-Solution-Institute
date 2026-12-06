@@ -4,78 +4,68 @@ export interface DemoCourse {
   summary: string;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   duration: string;
-  monthlyPriceKes: number;
   topics: string[];
   format: string;
 }
 
-/** Demonstration catalogue only — not loaded from the database yet. */
+/** Titles and summaries only. Prices come from the API monthly fee, never from this file. */
 export const DEMO_COURSES: DemoCourse[] = [
   {
-    slug: 'data-analytics-fundamentals',
-    title: 'Data Analytics Fundamentals',
+    slug: 'advanced-excel',
+    title: 'Advanced Excel',
     summary:
-      'Build analytical thinking with spreadsheets, cleaning workflows, and introductory visualization for institutional reporting.',
-    level: 'Beginner',
-    duration: '8 weeks · monthly access',
-    monthlyPriceKes: 3500,
-    topics: ['Excel / Google Sheets', 'Data cleaning', 'Charts', 'Basic KPIs'],
-    format: 'Recorded lessons · live classes · PDF materials',
-  },
-  {
-    slug: 'python-for-data-analysis',
-    title: 'Python for Data Analysis',
-    summary:
-      'Use Python and Pandas to prepare datasets, automate analysis, and produce reproducible notebooks.',
+      'Advanced spreadsheet analytics — lookups, pivot tables, dashboards and workplace reporting with Excel.',
     level: 'Intermediate',
-    duration: '10 weeks · monthly access',
-    monthlyPriceKes: 4500,
-    topics: ['Python basics', 'Pandas', 'Notebooks', 'Data pipelines'],
-    format: 'Recorded lessons · assignments · live clinics',
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['Pivot tables', 'Power Query', 'Dashboards', 'Reporting'],
+    format: 'Recorded lessons · live classes · materials',
   },
   {
-    slug: 'business-intelligence-reporting',
-    title: 'Business Intelligence & Reporting',
+    slug: 'kobotoolbox',
+    title: 'KoboToolbox',
     summary:
-      'Design dashboards and stakeholder-ready reports that turn operational data into clear decisions.',
-    level: 'Intermediate',
-    duration: '8 weeks · monthly access',
-    monthlyPriceKes: 4000,
-    topics: ['Dashboard design', 'KPI frameworks', 'Storytelling', 'Reporting cadence'],
-    format: 'Live classes · project studios · materials',
-  },
-  {
-    slug: 'sql-for-analysts',
-    title: 'SQL for Analysts',
-    summary:
-      'Query relational data confidently — joins, aggregations, and analysis patterns used in day-to-day analytics work.',
+      'Design and deploy digital data collection forms for field research and M&E workflows with KoboToolbox.',
     level: 'Beginner',
-    duration: '6 weeks · monthly access',
-    monthlyPriceKes: 3200,
-    topics: ['SELECT queries', 'Joins', 'Aggregations', 'Data quality checks'],
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['XLSForm', 'Mobile data collection', 'Validation', 'Export'],
+    format: 'Recorded lessons · field guides',
+  },
+  {
+    slug: 'spss',
+    title: 'SPSS',
+    summary: 'Statistical analysis for research and evaluation — descriptive stats, tests, and reporting in SPSS.',
+    level: 'Intermediate',
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['Variable view', 'Crosstabs', 'Inferential tests', 'Output'],
+    format: 'Recorded lessons · exercises',
+  },
+  {
+    slug: 'tableau',
+    title: 'Tableau',
+    summary: 'Interactive dashboards and visual analytics for stakeholders using Tableau.',
+    level: 'Intermediate',
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['Connections', 'Calculated fields', 'Dashboards', 'Stories'],
+    format: 'Recorded lessons · projects',
+  },
+  {
+    slug: 'sql',
+    title: 'SQL',
+    summary:
+      'Query relational databases — SELECT, joins, aggregations, and analysis patterns for everyday analytics.',
+    level: 'Beginner',
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['SELECT', 'Joins', 'Aggregations', 'Data quality'],
     format: 'Recorded lessons · practice labs',
   },
   {
-    slug: 'data-visualization-storytelling',
-    title: 'Data Visualization & Storytelling',
-    summary:
-      'Communicate insights with charts that leaders understand — clarity, colour, and narrative structure.',
+    slug: 'power-bi',
+    title: 'Power BI',
+    summary: 'Build data models, DAX measures, and publish reports with Microsoft Power BI.',
     level: 'Intermediate',
-    duration: '6 weeks · monthly access',
-    monthlyPriceKes: 3800,
-    topics: ['Chart selection', 'Visual hierarchy', 'Narratives', 'Presentation'],
-    format: 'Workshops · critique sessions',
-  },
-  {
-    slug: 'applied-machine-learning-intro',
-    title: 'Applied Machine Learning Intro',
-    summary:
-      'An applied introduction to predictive modelling for analysts who already understand data preparation.',
-    level: 'Advanced',
-    duration: '10 weeks · monthly access',
-    monthlyPriceKes: 5500,
-    topics: ['Feature basics', 'Model evaluation', 'Ethics', 'Deployment awareness'],
-    format: 'Recorded lessons · guided projects',
+    duration: 'Monthly subscription · access while the subscription is active',
+    topics: ['Power Query', 'Data model', 'DAX', 'Publishing'],
+    format: 'Recorded lessons · capstone',
   },
 ];
 

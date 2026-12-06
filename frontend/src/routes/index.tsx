@@ -11,8 +11,9 @@ import { InstructorDetailPage } from '@/pages/public/InstructorDetailPage';
 import { SuccessStoriesPage } from '@/pages/public/SuccessStoriesPage';
 import { ContactPage } from '@/pages/public/ContactPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
-import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { RegisterAndPayPage } from '@/pages/auth/RegisterAndPayPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { TeacherRegisterPage } from '@/pages/auth/TeacherRegisterPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 
@@ -48,7 +49,6 @@ import { PaymentsPage as StudentPaymentsPage } from '@/pages/student/PaymentsPag
 import { PaymentHistoryPage as StudentPaymentHistoryPage } from '@/pages/student/PaymentHistoryPage';
 import { LessonsPage as StudentLessonsPage } from '@/pages/student/LessonsPage';
 import { MaterialsPage as StudentMaterialsPage } from '@/pages/student/MaterialsPage';
-import { LiveClassesPage as StudentLiveClassesPage } from '@/pages/student/LiveClassesPage';
 import { LiveSessionsPage as StudentLiveSessionsPage } from '@/pages/student/LiveSessionsPage';
 import { AssignmentsPage as StudentAssignmentsPage } from '@/pages/student/AssignmentsPage';
 import { ProgressPage as StudentProgressPage } from '@/pages/student/ProgressPage';
@@ -87,7 +87,8 @@ export function AppRouter() {
 
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register-and-pay" element={<RegisterAndPayPage />} />
-        <Route path="/register" element={<Navigate to="/register-and-pay" replace />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register-teacher" element={<TeacherRegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* Legacy aliases */}

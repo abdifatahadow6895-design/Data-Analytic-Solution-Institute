@@ -5,12 +5,14 @@ import mongoose, { Schema, type Document, type Model, type Types } from 'mongoos
  * Only `active` with a non-expired window grants live-session join access.
  */
 export type SubscriptionStatus = 'active' | 'pending' | 'unpaid' | 'expired';
+export type SubscriptionBillingType = 'one_time' | 'monthly';
 
 export interface ISubscription {
   student: Types.ObjectId;
   course: Types.ObjectId;
   /** Most recent successful payment that activated/renewed this subscription */
   payment?: Types.ObjectId;
+  billingType: SubscriptionBillingType;
   status: SubscriptionStatus;
   startsAt: Date;
   expiresAt: Date;
@@ -37,6 +39,12 @@ const subscriptionSchema = new Schema<ISubscriptionDocument>(
     payment: {
       type: Schema.Types.ObjectId,
       ref: 'Payment',
+      index: true,
+    },
+    billingType: {
+      type: String,
+      enum: ['one_time', 'monthly'],
+      default: 'one_time',
       index: true,
     },
     status: {

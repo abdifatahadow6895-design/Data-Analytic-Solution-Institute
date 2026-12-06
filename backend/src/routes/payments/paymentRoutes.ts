@@ -8,6 +8,7 @@ import {
   adminStudents,
   adminSubscriptions,
   adminUpdateCourse,
+  adminUpdatePackage,
   adminVerifyPayment,
   initiatePayment,
   mpesaCallback,
@@ -30,6 +31,7 @@ import {
   submitTransactionReferenceSchema,
   testPaymentActionSchema,
   updateCoursePricingSchema,
+  updatePackageSchema,
 } from '../../validators/payments/paymentValidators';
 import { z } from 'zod';
 
@@ -83,6 +85,13 @@ router.get('/manage/enrolments', authenticate, authorize('super_admin'), adminEn
 router.get('/manage/revenue', authenticate, authorize('super_admin'), adminRevenue);
 router.get('/manage/students', authenticate, authorize('super_admin'), adminStudents);
 router.get('/manage/courses', authenticate, authorize('super_admin'), adminCourses);
+router.patch(
+  '/manage/package',
+  authenticate,
+  authorize('super_admin'),
+  validateBody(updatePackageSchema),
+  adminUpdatePackage,
+);
 router.patch(
   '/manage/courses/:id',
   authenticate,

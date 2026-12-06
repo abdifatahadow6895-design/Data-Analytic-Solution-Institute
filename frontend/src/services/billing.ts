@@ -10,7 +10,10 @@ export interface CourseDto {
   level: string;
   learningOutcomes?: string[];
   topics?: string[];
+  pricingModel?: 'one_time' | 'monthly';
+  oneTimePriceKes?: number;
   monthlyPriceKes: number;
+  priceKes?: number;
   currency?: string;
 }
 
@@ -27,6 +30,7 @@ export interface PaymentDto {
   currency: string;
   status: 'pending' | 'success' | 'failed' | 'rejected';
   mode: 'live' | 'test' | 'manual';
+  pricingModel?: 'one_time' | 'monthly';
   verificationMethod?: string;
   phoneNumber: string;
   checkoutRequestId?: string;
@@ -36,12 +40,15 @@ export interface PaymentDto {
   rejectionReason?: string;
   paidAt?: string;
   createdAt: string;
+  selectedCourseIds?: string[];
+  courses?: Array<{ id: string; title: string; slug: string }>;
   course: { id: string; title: string; slug: string } | null;
 }
 
 export interface SubscriptionDto {
   id: string;
   status: 'active' | 'pending' | 'unpaid' | 'expired';
+  billingType?: 'one_time' | 'monthly';
   startsAt: string;
   expiresAt: string;
   paymentId?: string;
@@ -59,6 +66,18 @@ export interface StudentBillingDashboard {
 
 export function formatKes(amount: number): string {
   return `KES ${amount.toLocaleString('en-KE')}`;
+}
+
+export function formatCoursePrice(course: CourseDto): string {
+  const amount = courseDisplayPrice(course);
+  if (amount == null) return 'Monthly price not yet announced';
+  return `${formatKes(amount)} / month`;
+}
+
+/** Checkout price. Historical one-time amounts are not shown as the current fee. */
+export function courseDisplayPrice(course: CourseDto): number | null {
+  const monthly = course.monthlyPriceKes;
+  return Number.isFinite(monthly) && monthly >= 1 ? monthly : null;
 }
 
 export async function fetchPublishedCourses(): Promise<CourseDto[]> {
@@ -86,12 +105,12 @@ export async function fetchStudentSubscriptions(): Promise<SubscriptionDto[]> {
   return (res.data?.data?.subscriptions as SubscriptionDto[]) ?? [];
 }
 
-export async function initiatePayment(courseId: string, phoneNumber: string) {
-  const res = await api.post('/payments/student/initiate', { courseId, phoneNumber });
+export async function initiatePayment(courseIds: string[], phoneNumber: string) {
+  const res = await api.post('/payments/student/initiate', { courseIds, phoneNumber });
   return res.data.data as {
     payment: PaymentDto;
     mpesa: {
-      mode: 'live' | 'test';
+      mode: 'live' | 'test' | 'manual';
       checkoutRequestId: string;
       customerMessage: string;
       testMode: boolean;
@@ -114,7 +133,25 @@ export async function fetchCourseLessons(courseId: string) {
   return (res.data?.data?.lessons as Array<{ id: string; title: string; description: string }>) ?? [];
 }
 
+export async function submitPaymentReference(payload: {
+  paymentId: string;
+  transactionReference: string;
+  phoneNumber?: string;
+  email?: string;
+}) {
+  const res = await api.post('/payments/submit-reference', payload);
+  return res.data as { success: boolean; message: string };
+}
+
 export async function fetchMpesaStatus() {
   const res = await api.get('/payments/mpesa/status');
-  return res.data.data as { mode: string; liveEnabled: boolean; notice: string };
+  return res.data.data as {
+    mode: string;
+    liveEnabled: boolean;
+    notice: string;
+    manualRecipient?: string | null;
+    recipientConfigured?: boolean;
+    packagePriceKes?: number;
+    testMode?: boolean;
+  };
 }

@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { DemoBanner } from '@/components/ui/DemoBanner';
 import {
   completeTestPayment,
+  formatKes,
   failTestPayment,
   fetchMpesaStatus,
   fetchPublishedCourses,
-  formatKes,
   initiatePayment,
+  submitPaymentReference,
   type CourseDto,
   type PaymentDto,
 } from '@/services/billing';
@@ -17,21 +18,32 @@ import {
 export function PaymentsPage() {
   const [params] = useSearchParams();
   const [courses, setCourses] = useState<CourseDto[]>([]);
-  const [courseId, setCourseId] = useState(params.get('courseId') ?? '');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [phone, setPhone] = useState('');
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const [recipientConfigured, setRecipientConfigured] = useState(false);
+  const [packagePriceKes, setPackagePriceKes] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pendingPayment, setPendingPayment] = useState<PaymentDto | null>(null);
-  const [testMode, setTestMode] = useState(true);
+  const [serverTestMode, setServerTestMode] = useState(false);
   const [mpesaNotice, setMpesaNotice] = useState('');
+  const [transactionReference, setTransactionReference] = useState('');
+  const [manualStep, setManualStep] = useState(false);
 
   useEffect(() => {
     void (async () => {
       const [list, status] = await Promise.all([fetchPublishedCourses(), fetchMpesaStatus()]);
       setCourses(list);
-      setTestMode(status.mode === 'test');
+      setServerTestMode(Boolean(status.testMode));
       setMpesaNotice(status.notice);
-      setCourseId((current) => current || params.get('courseId') || list[0]?.id || '');
+      setRecipient(status.manualRecipient ?? null);
+      setRecipientConfigured(Boolean(status.recipientConfigured));
+      setPackagePriceKes(status.packagePriceKes ?? null);
+      const preset = params.get('courseId');
+      if (preset && list.some((c) => c.id === preset)) {
+        setSelectedIds([preset]);
+      }
     })().catch((err) => {
       setMessage(
         isAxiosError(err)
@@ -41,23 +53,31 @@ export function PaymentsPage() {
     });
   }, [params]);
 
-  const selected = useMemo(
-    () => courses.find((c) => c.id === courseId),
-    [courses, courseId],
-  );
+  const totalKes = selectedIds.length > 0 ? packagePriceKes ?? 0 : 0;
+
+  function toggleCourse(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!courseId) {
-      setMessage('Select a course before paying.');
+    if (!recipientConfigured) {
+      setMessage('Payment instructions are awaiting configuration. No M-Pesa recipient is shown yet.');
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setMessage('Select at least one course.');
       return;
     }
     setLoading(true);
     setMessage(null);
     try {
-      const result = await initiatePayment(courseId, phone);
+      const result = await initiatePayment(selectedIds, phone);
       setPendingPayment(result.payment);
       setMessage(result.mpesa.customerMessage);
+      setManualStep(result.mpesa.mode === 'manual' && !result.mpesa.testMode);
     } catch (err) {
       setMessage(
         isAxiosError(err)
@@ -75,8 +95,7 @@ export function PaymentsPage() {
     try {
       const result = await completeTestPayment(pendingPayment.id);
       setMessage(
-        (result.notice as string) ||
-          'Payment verified on the server. Subscription activated.',
+        (result.notice as string) || 'Payment verified on the server. Course access activated.',
       );
       setPendingPayment({ ...pendingPayment, status: 'success' });
     } catch (err) {
@@ -90,12 +109,36 @@ export function PaymentsPage() {
     }
   }
 
+  async function onSubmitReference(event: FormEvent) {
+    event.preventDefault();
+    if (!pendingPayment) return;
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await submitPaymentReference({
+        paymentId: pendingPayment.id,
+        transactionReference: transactionReference.trim(),
+        phoneNumber: phone.trim(),
+      });
+      setMessage(res.message);
+      setManualStep(false);
+    } catch (err) {
+      setMessage(
+        isAxiosError(err)
+          ? (err.response?.data?.message as string) || 'Could not save reference'
+          : 'Could not save reference',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function onTestFail() {
     if (!pendingPayment) return;
     setLoading(true);
     try {
       await failTestPayment(pendingPayment.id);
-      setMessage('Payment marked failed. Course remains locked.');
+      setMessage('Payment marked failed. Courses remain locked.');
       setPendingPayment({ ...pendingPayment, status: 'failed' });
     } catch (err) {
       setMessage(
@@ -112,42 +155,45 @@ export function PaymentsPage() {
     <div>
       <PageHeader
         title="Pay with M-Pesa"
-        description="Select a course, pay the monthly subscription, and unlock materials only after verified success."
+        description="Select the courses to study. The monthly package price stays the same for one course or all six, and access stays locked until verification."
       />
       <DemoBanner>
-        {mpesaNotice ||
-          'M-Pesa integration status loading. Subscriptions never activate from browser-only success messages.'}
+        {recipientConfigured
+          ? mpesaNotice || `Send Money to ${recipient}. Submit the transaction reference for verification.`
+          : 'Payment instructions are awaiting configuration. No recipient number is available yet.'}
       </DemoBanner>
 
       <form
         onSubmit={(e) => void onSubmit(e)}
         className="max-w-lg rounded-xl border border-navy/8 bg-white p-6 shadow-sm"
       >
-        <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-          Course
-          <select
-            value={courseId}
-            onChange={(e) => setCourseId(e.target.value)}
-            className="mt-1.5 w-full rounded-md border border-navy/15 bg-light-grey px-3 py-2.5 text-sm outline-none focus:border-royal"
-            required
-          >
-            <option value="">Select a course</option>
+        <fieldset>
+          <legend className="text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Course(s)
+          </legend>
+          <ul className="mt-2 space-y-2">
             {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.title}
-              </option>
+              <li key={course.id}>
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-navy/10 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(course.id)}
+                    onChange={() => toggleCourse(course.id)}
+                    className="h-4 w-4 accent-royal"
+                  />
+                  <span className="flex-1 text-sm font-medium text-navy">{course.title}</span>
+                  <span className="text-xs text-navy/55">Included in the monthly package</span>
+                </label>
+              </li>
             ))}
-          </select>
-        </label>
+          </ul>
+        </fieldset>
 
         <p className="mt-4 text-sm text-navy/60">
-          Amount:{' '}
-          <strong className="text-navy">
-            {selected ? formatKes(selected.monthlyPriceKes) : '—'} / month
-          </strong>
+          Total: <strong className="text-navy">{formatKes(totalKes || 0)}</strong>
         </p>
         <p className="mt-1 text-xs text-navy/45">
-          Price is taken from the server course record — not from this browser form.
+          Amount is calculated on the server from the course catalogue — not from this form.
         </p>
 
         <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-navy/50">
@@ -165,19 +211,48 @@ export function PaymentsPage() {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || selectedIds.length === 0}
           className="mt-6 w-full rounded-md bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy/90 disabled:opacity-60"
         >
-          {loading ? 'Processing…' : 'Initiate M-Pesa payment'}
+          {loading ? 'Processing…' : 'Continue to payment'}
         </button>
       </form>
 
-      {pendingPayment && pendingPayment.status === 'pending' && testMode ? (
+      {pendingPayment && pendingPayment.status === 'pending' && manualStep ? (
+        <form
+          onSubmit={(e) => void onSubmitReference(e)}
+          className="mt-6 max-w-lg rounded-xl border border-navy/10 bg-white p-5 shadow-sm"
+        >
+          <p className="text-sm font-semibold text-navy">M-Pesa Send Money</p>
+          <p className="mt-1 text-sm text-navy/60">
+            Send <strong>{formatKes(pendingPayment.amount)}</strong> to{' '}
+            <strong>{recipient}</strong>, then enter your M-Pesa confirmation code.
+          </p>
+          <label className="mt-4 block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Transaction reference
+            <input
+              required
+              value={transactionReference}
+              onChange={(e) => setTransactionReference(e.target.value)}
+              placeholder="e.g. QHK7X9ABCD"
+              className="mt-1.5 w-full rounded-md border border-navy/15 bg-light-grey px-3 py-2.5 text-sm outline-none focus:border-royal"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-4 w-full rounded-md bg-royal px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {loading ? 'Saving…' : 'Submit reference for verification'}
+          </button>
+        </form>
+      ) : null}
+
+      {pendingPayment && pendingPayment.status === 'pending' && serverTestMode ? (
         <div className="mt-6 max-w-lg rounded-xl border border-amber-300 bg-amber-50 p-5">
           <p className="text-sm font-semibold text-amber-900">TEST mode controls</p>
           <p className="mt-1 text-xs text-amber-800">
-            Pending payment `{pendingPayment.id}`. Simulate a verified Safaricom callback on the
-            server. This does not invent success in the browser alone.
+            Pending payment `{pendingPayment.id}`. Simulate verified callback on the server.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
@@ -202,7 +277,7 @@ export function PaymentsPage() {
 
       {pendingPayment?.status === 'success' ? (
         <p className="mt-6 text-sm text-teal">
-          Payment verified.{" "}
+          Payment verified.{' '}
           <Link to="/student/courses" className="font-semibold underline">
             Open My Courses
           </Link>

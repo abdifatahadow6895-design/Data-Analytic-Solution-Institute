@@ -8,20 +8,19 @@ export type StudentAccessResult =
   | { allowed: false; reason: string; code: 'not_enrolled' | 'pending' | 'unpaid' | 'expired' | 'missing' };
 
 /**
- * Course materials, lessons, assignments, quizzes and course live sessions
- * require an active paid subscription for that specific course.
+ * Course materials require verified payment access for that specific course.
  */
 export async function evaluateCourseAccess(
   studentId: string,
   courseId: string | Types.ObjectId,
   now: Date = new Date(),
 ): Promise<StudentAccessResult> {
-  // Expire stale active subscriptions opportunistically
   await Subscription.updateMany(
     {
       student: studentId,
       course: courseId,
       status: 'active',
+      billingType: { $ne: 'one_time' },
       expiresAt: { $lte: now },
     },
     { $set: { status: 'expired' } },
@@ -37,16 +36,23 @@ export async function evaluateCourseAccess(
     student: studentId,
     course: courseId,
     status: 'active',
-    startsAt: { $lte: now },
-    expiresAt: { $gt: now },
   }).lean();
 
   if (subscription && enrollment) {
-    return {
-      allowed: true,
-      subscriptionId: subscription._id.toString(),
-      expiresAt: subscription.expiresAt,
-    };
+    if (subscription.billingType === 'one_time') {
+      return {
+        allowed: true,
+        subscriptionId: subscription._id.toString(),
+        expiresAt: subscription.expiresAt,
+      };
+    }
+    if (subscription.startsAt <= now && subscription.expiresAt > now) {
+      return {
+        allowed: true,
+        subscriptionId: subscription._id.toString(),
+        expiresAt: subscription.expiresAt,
+      };
+    }
   }
 
   const latest = await Subscription.findOne({
@@ -61,7 +67,7 @@ export async function evaluateCourseAccess(
       allowed: false,
       code: 'missing',
       reason:
-        'An active paid subscription is required for this course. Select the course and complete M-Pesa payment to unlock materials.',
+        'This course needs an active monthly subscription. Complete M-Pesa payment and wait for Super Admin verification.',
     };
   }
 
@@ -77,15 +83,15 @@ export async function evaluateCourseAccess(
     return {
       allowed: false,
       code: 'unpaid',
-      reason: 'Payment was not completed. Pay the monthly subscription to access this course.',
+      reason: 'Payment was not completed or was rejected. Pay again to access this course.',
     };
   }
 
-  if (latest.status === 'expired' || latest.expiresAt <= now) {
+  if (latest.billingType !== 'one_time' && (latest.status === 'expired' || latest.expiresAt <= now)) {
     return {
       allowed: false,
       code: 'expired',
-      reason: 'Your subscription for this course has expired. Renew with M-Pesa to restore access.',
+      reason: 'Your monthly subscription for this course has expired. Renew and wait for Super Admin verification.',
     };
   }
 
@@ -100,7 +106,7 @@ export async function evaluateCourseAccess(
   return {
     allowed: false,
     code: 'missing',
-    reason: 'An active paid subscription is required for this course.',
+    reason: 'Verified payment is required for this course.',
   };
 }
 

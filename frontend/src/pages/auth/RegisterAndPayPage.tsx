@@ -4,24 +4,31 @@ import { CheckCircle2, Copy, CreditCard, Shield } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
+import { SiteStatusBanner } from '@/components/layout/SiteStatusBanner';
 import { APP_NAME } from '@/utils/constants';
 import api from '@/services/api';
-import { fetchPublishedCourses, formatKes, type CourseDto } from '@/services/billing';
+import {
+  fetchPublishedCourses,
+  formatKes,
+  type CourseDto,
+} from '@/services/billing';
 
 type Step = 'details' | 'reference' | 'done';
 
 export function RegisterAndPayPage() {
   const { isAuthenticated } = useAuth();
   const [courses, setCourses] = useState<CourseDto[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [step, setStep] = useState<Step>('details');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
-  const [courseId, setCourseId] = useState('');
   const [paymentId, setPaymentId] = useState('');
   const [transactionReference, setTransactionReference] = useState('');
-  const [recipient, setRecipient] = useState('0715238217');
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const [recipientConfigured, setRecipientConfigured] = useState(false);
+  const [packagePriceKes, setPackagePriceKes] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,23 +37,56 @@ export function RegisterAndPayPage() {
   useEffect(() => {
     void (async () => {
       const [list, status] = await Promise.all([
+      const [list, status, site] = await Promise.all([
         fetchPublishedCourses(),
         api.get('/payments/mpesa/status'),
+        api.get('/site/status'),
       ]);
       setCourses(list);
-      setRecipient(status.data?.data?.manualRecipient || '0715238217');
-      if (list[0]) setCourseId(list[0].id);
-    })().catch(() => setError('Unable to load courses. Please refresh.'));
+      setRecipient(status.data?.data?.manualRecipient ?? null);
+      setRecipientConfigured(Boolean(status.data?.data?.recipientConfigured));
+      setPackagePriceKes(status.data?.data?.packagePriceKes ?? null);
+      const siteData = site.data?.data as
+        | { registrationOpen?: boolean; notice?: string | null }
+        | undefined;
+      if (siteData && siteData.registrationOpen === false) {
+        setRegistrationNotice(
+          siteData.notice || 'Public registration is closed. Existing students can still sign in.',
+        );
+      }
   }, []);
 
-  const selected = useMemo(() => courses.find((c) => c.id === courseId), [courses, courseId]);
+  const selectedCourses = useMemo(
+    () => courses.filter((c) => selectedIds.includes(c.id)),
+    [courses, selectedIds],
+  );
+
+  const totalKes = selectedIds.length > 0 ? packagePriceKes ?? 0 : 0;
 
   if (isAuthenticated) {
     return <Navigate to="/student" replace />;
   }
 
+  function toggleCourse(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
   async function onContinue(e: FormEvent) {
     e.preventDefault();
+    if (!recipientConfigured) {
+    if (registrationNotice) {
+      setError(registrationNotice);
+      return;
+    }
+      setError('Payment instructions are awaiting configuration. Registration payment cannot be submitted yet.');
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setError('Select at least one course.');
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -55,7 +95,7 @@ export function RegisterAndPayPage() {
         email: email.trim(),
         phoneNumber: phoneNumber.trim(),
         password,
-        courseId,
+        courseIds: selectedIds,
         paymentMethod: 'mpesa',
       });
       setPaymentId(res.data.data.payment.id);
@@ -98,6 +138,7 @@ export function RegisterAndPayPage() {
 
   async function copyRecipient() {
     try {
+      if (!recipient) return;
       await navigator.clipboard.writeText(recipient);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -108,6 +149,9 @@ export function RegisterAndPayPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#e8eef8] via-white to-[#e6f4ea] px-4 py-10">
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#e8eef8] via-white to-[#e6f4ea]">
+      <SiteStatusBanner />
+      <div className="px-4 py-10">
       <div
         aria-hidden
         className="pointer-events-none absolute -left-16 top-10 h-72 w-72 rounded-full bg-[#1565C0]/15 blur-3xl"
@@ -124,10 +168,14 @@ export function RegisterAndPayPage() {
             Register and Pay for Your Course
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#0B1F4A]/65">
-            {APP_NAME} — create your student account, select a course, and pay with M-Pesa. Course
-            access unlocks only after verified payment.
+            {APP_NAME} — one monthly package of KSh 5,000 for the courses you select. Access stays
+            locked until Super Admin verifies the M-Pesa reference.
           </p>
-
+          {registrationNotice ? (
+            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {registrationNotice}
+            </p>
+          ) : null}
           {step === 'details' ? (
             <form className="mt-6 space-y-4" onSubmit={(e) => void onContinue(e)}>
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
@@ -173,22 +221,31 @@ export function RegisterAndPayPage() {
                   className="mt-1.5 w-full rounded-xl border border-[#0B1F4A]/15 bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#0B1F4A] outline-none focus:border-[#1565C0]"
                 />
               </label>
-              <label className="block text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
-                Course
-                <select
-                  required
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#0B1F4A]/15 bg-[#F4F7FB] px-3.5 py-2.5 text-sm text-[#0B1F4A] outline-none focus:border-[#1565C0]"
-                >
-                  <option value="">Select the course you want to study</option>
+
+              <fieldset className="rounded-2xl border border-[#0B1F4A]/12 bg-[#F4F7FB]/60 p-4">
+                <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
+                  Select course(s)
+                </legend>
+                <ul className="mt-2 space-y-2">
                   {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title} — {formatKes(c.monthlyPriceKes)}/mo
-                    </option>
+                    <li key={c.id}>
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-transparent bg-white px-3 py-2.5 hover:border-[#1565C0]/25">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(c.id)}
+                          onChange={() => toggleCourse(c.id)}
+                          className="mt-1 h-4 w-4 accent-[#1565C0]"
+                        />
+                        <span className="flex-1">
+                          <span className="block text-sm font-semibold text-[#0B1F4A]">{c.title}</span>
+                          <span className="text-xs text-[#0B1F4A]/55">Included in the monthly package</span>
+                        </span>
+                      </label>
+                    </li>
                   ))}
-                </select>
-              </label>
+                </ul>
+              </fieldset>
+
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
                 Payment method
                 <input
@@ -200,11 +257,23 @@ export function RegisterAndPayPage() {
 
               <div className="rounded-2xl border border-[#1565C0]/20 bg-[#1565C0]/5 px-4 py-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#1565C0]">
-                  Selected course price
+                  Order summary
                 </p>
-                <p className="mt-1 text-2xl font-bold text-[#0B1F4A]">
-                  {selected ? formatKes(selected.monthlyPriceKes) : '—'}
-                  <span className="ml-1 text-sm font-medium text-[#0B1F4A]/55">/ month</span>
+                {selectedCourses.length > 0 ? (
+                  <ul className="mt-2 space-y-1 text-sm text-[#0B1F4A]/75">
+                    {selectedCourses.map((c) => (
+                      <li key={c.id} className="flex justify-between gap-2">
+                        <span>{c.title}</span>
+                        <span className="font-medium">Included</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-[#0B1F4A]/50">No courses selected yet.</p>
+                )}
+                <p className="mt-3 text-2xl font-bold text-[#0B1F4A]">
+                  {formatKes(totalKes || 0)}
+                  <span className="ml-1 text-sm font-medium text-[#0B1F4A]/55">total</span>
                 </p>
               </div>
 
@@ -216,8 +285,8 @@ export function RegisterAndPayPage() {
 
               <button
                 type="submit"
-                disabled={loading || !courseId}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0B1F4A] to-[#1565C0] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                disabled={loading || selectedIds.length === 0}
+                disabled={loading || selectedIds.length === 0 || Boolean(registrationNotice)}
               >
                 <CreditCard size={16} />
                 {loading ? 'Saving…' : 'Continue'}
@@ -228,8 +297,9 @@ export function RegisterAndPayPage() {
           {step === 'reference' ? (
             <form className="mt-6 space-y-4" onSubmit={(e) => void onSubmitReference(e)}>
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Manual verification: your payment is <strong>pending</strong>. Submitting a reference
-                does not unlock the course until an administrator verifies it.
+                Manual verification: your payment of <strong>{formatKes(totalKes)}</strong> is{' '}
+                <strong>pending</strong>. Submitting a reference does not unlock courses until Super
+                Admin verifies it.
               </p>
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
                 M-Pesa transaction reference
@@ -289,7 +359,7 @@ export function RegisterAndPayPage() {
             <li>1. Open M-Pesa on your phone.</li>
             <li>2. Select Send Money.</li>
             <li>3. Enter the payment recipient number below.</li>
-            <li>4. Enter the amount displayed for your selected course.</li>
+            <li>4. Enter the monthly package total. It does not increase when you select more courses.</li>
             <li>5. Complete the payment.</li>
           </ol>
 
@@ -298,7 +368,9 @@ export function RegisterAndPayPage() {
               Recipient number
             </p>
             <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-2xl font-bold tracking-wide text-[#F5C518]">{recipient}</p>
+              <p className="text-2xl font-bold tracking-wide text-[#F5C518]">
+                {recipientConfigured && recipient ? recipient : 'Not configured'}
+              </p>
               <button
                 type="button"
                 onClick={() => void copyRecipient()}
@@ -313,15 +385,16 @@ export function RegisterAndPayPage() {
           <p className="mt-5 text-sm text-white/65">
             Amount to send:{' '}
             <strong className="text-white">
-              {selected ? formatKes(selected.monthlyPriceKes) : 'Select a course'}
+              {totalKes > 0 ? formatKes(totalKes) : 'Select course(s)'}
             </strong>
           </p>
           <p className="mt-4 rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-            Clicking Continue does not mark payment as successful. Access unlocks only after
-            administrator verification of your M-Pesa transaction reference.
+            Clicking Continue does not mark payment as successful. Access unlocks only after Super
+            Admin verification of your M-Pesa transaction reference.
           </p>
         </aside>
       </div>
     </div>
+      </div>
   );
 }

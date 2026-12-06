@@ -17,6 +17,7 @@ import {
 } from '@/services/liveSessions';
 import {
   fetchStudentBillingDashboard,
+  formatCoursePrice,
   formatKes,
   type StudentBillingDashboard,
 } from '@/services/billing';
@@ -55,7 +56,7 @@ export function StudentOverviewPage() {
     <div>
       <PageHeader
         title={`Welcome, ${session?.user.fullName?.split(' ')[0] ?? 'Student'}`}
-        description="Your courses, subscriptions and payment status — access unlocks only for verified active subscriptions."
+        description="Your purchased courses and payment status — access unlocks only after Super Admin verifies M-Pesa payment."
       />
       {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
 
@@ -66,7 +67,7 @@ export function StudentOverviewPage() {
         <div className="mt-4 flex flex-wrap gap-2">
           <Badge variant="teal">{paid.length} active courses</Badge>
           <span className="rounded-md bg-white/15 px-2 py-0.5 text-xs font-semibold">
-            {activeSubs.length} active subscriptions
+            {activeSubs.length} course enrolments
           </span>
           <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-xs font-semibold text-amber-100">
             {pending.length} pending payments
@@ -88,11 +89,9 @@ export function StudentOverviewPage() {
           className="rounded-2xl border border-navy/8 bg-white p-5 shadow-sm transition hover:-translate-y-0.5"
         >
           <CreditCard className="text-royal" size={20} />
-          <p className="mt-3 text-sm font-semibold text-navy">Subscriptions</p>
+          <p className="mt-3 text-sm font-semibold text-navy">Enrolments</p>
           <p className="mt-1 text-xs text-navy/55">
-            {activeSubs[0]
-              ? `Next expiry ${new Date(activeSubs[0].expiresAt).toLocaleDateString()}`
-              : 'No active subscription'}
+            {activeSubs.length > 0 ? `${activeSubs.length} active course(s)` : 'No verified purchases yet'}
           </p>
         </Link>
         <Link
@@ -146,7 +145,7 @@ export function StudentOverviewPage() {
               </div>
               <p className="mt-2 font-semibold text-navy">{course.title}</p>
               <p className="mt-1 text-sm font-semibold text-navy">
-                {formatKes(course.monthlyPriceKes)} / mo
+                {formatCoursePrice(course)}
               </p>
               <p className="mt-1 text-xs text-amber-800">{access.reason}</p>
               <Link

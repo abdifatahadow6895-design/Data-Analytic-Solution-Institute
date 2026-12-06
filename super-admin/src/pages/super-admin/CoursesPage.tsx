@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { DemoBanner } from '@/components/ui/DemoBanner';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import {
   fetchAdminCourses,
+  fetchPackageSettings,
   formatKes,
   updateAdminCoursePricing,
+  updatePackageSettings,
   type AdminCourseDto,
 } from '@/services/billing';
 
@@ -18,8 +19,9 @@ export function CoursesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [priceDraft, setPriceDraft] = useState('');
+  const [packagePrice, setPackagePrice] = useState('5000');
   const [titleDraft, setTitleDraft] = useState('');
+  const [statusDraft, setStatusDraft] = useState<'draft' | 'published' | 'archived'>('published');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -31,6 +33,8 @@ export function CoursesPage() {
     void (async () => {
       try {
         await load();
+        const settings = await fetchPackageSettings();
+        setPackagePrice(String(settings.packagePriceKes));
       } catch (err) {
         setError(
           isAxiosError(err)
@@ -54,26 +58,40 @@ export function CoursesPage() {
 
   function startEdit(course: AdminCourseDto) {
     setEditingId(course.id);
-    setPriceDraft(String(course.monthlyPriceKes));
     setTitleDraft(course.title);
+    setStatusDraft(course.status as typeof statusDraft);
     setError(null);
     setNotice(null);
   }
 
-  async function saveEdit(courseId: string) {
-    const monthlyPriceKes = Number(priceDraft);
-    if (!Number.isFinite(monthlyPriceKes) || monthlyPriceKes < 0) {
-      setError('Enter a valid monthly price in KES');
+  async function savePackage() {
+    const monthlyPackagePriceKes = Number(packagePrice);
+    if (!Number.isInteger(monthlyPackagePriceKes) || monthlyPackagePriceKes < 1) {
+      setError('Enter the monthly package price in whole shillings.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      await updatePackageSettings({ monthlyPackagePriceKes });
+      setNotice('Monthly package price saved. Every course selection uses this one amount.');
+    } catch (err) {
+      setError(isAxiosError(err) ? (err.response?.data?.message as string) || 'Could not save package price' : 'Could not save package price');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveEdit(courseId: string) {
+    setBusy(true);
+    setError(null);
+    try {
       await updateAdminCoursePricing(courseId, {
-        monthlyPriceKes: Math.round(monthlyPriceKes),
+        pricingModel: 'monthly',
         title: titleDraft.trim() || undefined,
+        status: statusDraft,
       });
-      setNotice('Course pricing updated. Public register/pay and student catalogue use this price.');
+      setNotice('Course updated. The monthly fee is the package price, not a separate course charge.');
       setEditingId(null);
       await load();
     } catch (err) {
@@ -108,25 +126,26 @@ export function CoursesPage() {
     { key: 'level', header: 'Level', render: (row) => <Badge variant="muted">{row.level}</Badge> },
     {
       key: 'price',
-      header: 'Monthly price',
-      render: (row) =>
-        editingId === row.id ? (
-          <input
-            type="number"
-            min={0}
-            step={100}
-            value={priceDraft}
-            onChange={(e) => setPriceDraft(e.target.value)}
-            className="w-28 rounded-md border border-white/15 bg-[#0f172a] px-2 py-1.5 text-sm text-white"
-          />
-        ) : (
-          formatKes(row.monthlyPriceKes)
-        ),
+      header: 'Fee',
+      render: () => 'Included in monthly package',
     },
     {
       key: 'status',
       header: 'Status',
-      render: (row) => <Badge variant={row.status === 'published' ? 'teal' : 'muted'}>{row.status}</Badge>,
+      render: (row) =>
+        editingId === row.id ? (
+          <select
+            value={statusDraft}
+            onChange={(e) => setStatusDraft(e.target.value as typeof statusDraft)}
+            className="rounded-md border border-white/15 bg-[#0f172a] px-2 py-1 text-xs text-white"
+          >
+            <option value="published">published</option>
+            <option value="draft">draft</option>
+            <option value="archived">archived</option>
+          </select>
+        ) : (
+          <Badge variant={row.status === 'published' ? 'teal' : 'muted'}>{row.status}</Badge>
+        ),
     },
     { key: 'duration', header: 'Duration', render: (row) => row.duration },
     {
@@ -158,7 +177,7 @@ export function CoursesPage() {
             onClick={() => startEdit(row)}
             className="rounded-md border border-white/20 px-2.5 py-1 text-xs font-semibold text-white/90 hover:bg-white/5"
           >
-            Edit price
+            Edit
           </button>
         ),
     },
@@ -168,12 +187,31 @@ export function CoursesPage() {
     <div>
       <PageHeader
         title="Course management"
-        description="Configure course names and monthly subscription prices. Prices are stored in the shared backend — not hardcoded in the public site."
+        description="One monthly package covers every course a student selects. The confirmed package price is KSh 5,000."
       />
-      <DemoBanner>
-        Placeholder prices (e.g. Standard ~KSh 2,000, Advanced/Python ~KSh 3,000) can be changed here
-        anytime. Each course has an independent monthly subscription.
-      </DemoBanner>
+      <form
+        className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#0f172a] p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void savePackage();
+        }}
+      >
+        <label className="text-sm text-white">
+          Monthly package price (KSh)
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={packagePrice}
+            onChange={(event) => setPackagePrice(event.target.value)}
+            className="mt-1 block w-40 rounded-md border border-white/15 bg-[#111827] px-2 py-1.5"
+          />
+        </label>
+        <button type="submit" disabled={busy} className="rounded-md bg-violet-500 px-3 py-2 text-sm font-semibold text-white">
+          Save package price
+        </button>
+        <p className="text-xs text-white/60">Current displayed amount: {formatKes(Number(packagePrice) || 0)} / month, for one course or all six.</p>
+      </form>
       {error ? <p className="mb-3 text-sm text-red-300">{error}</p> : null}
       {notice ? <p className="mb-3 text-sm text-emerald-300">{notice}</p> : null}
       <SearchInput

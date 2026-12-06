@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
 import { APP_NAME, APP_SLOGAN } from '@/utils/constants';
 
@@ -48,7 +49,7 @@ const socialLinks = [
 export function PublicFooter() {
   return (
     <footer className="border-t border-navy/10 bg-navy px-6 py-12 text-white">
-      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="md:col-span-1">
           <InstitutionalLogo size="md" variant="lockup" linkToHome inverted />
           <p className="mt-3 text-sm leading-relaxed text-white/65">{APP_SLOGAN}</p>
@@ -84,34 +85,58 @@ export function PublicFooter() {
           <h3 className="text-sm font-semibold uppercase tracking-wide text-gold">Learning</h3>
           <ul className="mt-3 space-y-2 text-sm text-white/70">
             <li>
-              <Link to="/courses/data-analytics-fundamentals" className="hover:text-white">
-                Data Analysis
+              <Link to="/courses/advanced-excel" className="hover:text-white">
+                Advanced Excel
               </Link>
             </li>
             <li>
-              <Link to="/courses/sql-for-analysts" className="hover:text-white">
+              <Link to="/courses/kobotoolbox" className="hover:text-white">
+                KoboToolbox
+              </Link>
+            </li>
+            <li>
+              <Link to="/courses/spss" className="hover:text-white">
+                SPSS
+              </Link>
+            </li>
+            <li>
+              <Link to="/courses/tableau" className="hover:text-white">
+                Tableau
+              </Link>
+            </li>
+            <li>
+              <Link to="/courses/sql" className="hover:text-white">
                 SQL
               </Link>
             </li>
             <li>
-              <Link to="/courses/python-for-data-analysis" className="hover:text-white">
-                Python
-              </Link>
-            </li>
-            <li>
-              <Link to="/courses/business-intelligence-reporting" className="hover:text-white">
-                Business Intelligence
+              <Link to="/courses/power-bi" className="hover:text-white">
+                Power BI
               </Link>
             </li>
           </ul>
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-gold">Contact</h3>
-          <ul className="mt-3 space-y-2 text-sm text-white/70">
-            <li>Email: admissions@dasi.local (placeholder)</li>
-            <li>Phone: +254 700 000 000 (placeholder)</li>
-            <li>Location: Pending institutional confirmation</li>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-gold">Contact Us</h3>
+          <p className="mt-3 text-sm font-medium text-white">{APP_NAME} (DASI)</p>
+          <ul className="mt-3 space-y-3 text-sm text-white/70">
+            <li className="flex items-start gap-2">
+              <Mail size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <a href="mailto:Dasiinstitute@gmail.com" className="break-all hover:text-white">
+                Dasiinstitute@gmail.com
+              </a>
+            </li>
+            <li className="flex items-start gap-2">
+              <Phone size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <a href="tel:+254715238217" className="hover:text-white">
+                +254715238217
+              </a>
+            </li>
+            <li className="flex items-start gap-2">
+              <MapPin size={16} className="mt-0.5 shrink-0 text-gold" aria-hidden />
+              <span>Dadaab Refugee Camp, Fafi, Garissa County, Kenya.</span>
+            </li>
           </ul>
           <div className="mt-4 flex gap-3">
             {socialLinks.map(({ label, Icon }) => (
@@ -129,7 +154,7 @@ export function PublicFooter() {
       </div>
 
       <p className="mx-auto mt-10 max-w-6xl border-t border-white/10 pt-6 text-xs text-white/40">
-        © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
+        © {new Date().getFullYear()} {APP_NAME} (DASI). {APP_SLOGAN} All rights reserved.
       </p>
     </footer>
   );

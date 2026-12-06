@@ -115,7 +115,14 @@ export function PaymentsPage() {
         </div>
       ),
     },
-    { key: 'course', header: 'Course', render: (r) => r.course?.title ?? '—' },
+    {
+      key: 'course',
+      header: 'Course(s)',
+      render: (r) =>
+        r.courses?.length
+          ? r.courses.map((c) => c.title).join(', ')
+          : r.course?.title ?? '—',
+    },
     { key: 'amount', header: 'Amount', render: (r) => formatKes(r.amount) },
     {
       key: 'txn',

@@ -90,6 +90,7 @@ export async function fetchInstitutionSettings() {
 
 export async function updateInstitutionSettings(payload: {
   mpesaManualRecipient?: string;
+  confirmRecipient?: true;
   publicRegistrationEnabled?: boolean;
   maintenanceMode?: boolean;
 }) {
@@ -110,6 +111,7 @@ export async function fetchPackageSettings() {
 export async function updatePackageSettings(payload: {
   monthlyPackagePriceKes?: number;
   mpesaManualRecipient?: string;
+  confirmRecipient?: true;
 }) {
   const res = await api.patch('/payments/manage/package', payload);
   return res.data.data as {

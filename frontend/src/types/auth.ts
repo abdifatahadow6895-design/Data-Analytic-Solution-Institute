@@ -5,7 +5,8 @@ export interface AuthUser {
   fullName: string;
   email: string;
   role: UserRole;
-  status?: 'active' | 'suspended';
+  status?: 'active' | 'suspended' | 'pending' | 'rejected';
+  phoneNumber?: string;
   isEmailVerified?: boolean;
 }
 
@@ -22,7 +23,13 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isPreview: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
-  register: (fullName: string, email: string, password: string) => Promise<AuthUser>;
+  register: (input: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    password: string;
+    passwordConfirm: string;
+  }) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   /** DEV-only dashboard preview — gated by import.meta.env.DEV. */
   previewAs: (role: UserRole) => void;

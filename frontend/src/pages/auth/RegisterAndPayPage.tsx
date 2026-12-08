@@ -33,10 +33,10 @@ export function RegisterAndPayPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [registrationNotice, setRegistrationNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const [list, status] = await Promise.all([
       const [list, status, site] = await Promise.all([
         fetchPublishedCourses(),
         api.get('/payments/mpesa/status'),
@@ -54,6 +54,7 @@ export function RegisterAndPayPage() {
           siteData.notice || 'Public registration is closed. Existing students can still sign in.',
         );
       }
+    })().catch(() => setError('Unable to load courses. Please refresh.'));
   }, []);
 
   const selectedCourses = useMemo(
@@ -75,11 +76,11 @@ export function RegisterAndPayPage() {
 
   async function onContinue(e: FormEvent) {
     e.preventDefault();
-    if (!recipientConfigured) {
     if (registrationNotice) {
       setError(registrationNotice);
       return;
     }
+    if (!recipientConfigured) {
       setError('Payment instructions are awaiting configuration. Registration payment cannot be submitted yet.');
       return;
     }
@@ -148,7 +149,6 @@ export function RegisterAndPayPage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#e8eef8] via-white to-[#e6f4ea] px-4 py-10">
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#e8eef8] via-white to-[#e6f4ea]">
       <SiteStatusBanner />
       <div className="px-4 py-10">
@@ -285,7 +285,6 @@ export function RegisterAndPayPage() {
 
               <button
                 type="submit"
-                disabled={loading || selectedIds.length === 0}
                 disabled={loading || selectedIds.length === 0 || Boolean(registrationNotice)}
               >
                 <CreditCard size={16} />
@@ -394,7 +393,7 @@ export function RegisterAndPayPage() {
           </p>
         </aside>
       </div>
-    </div>
       </div>
+    </div>
   );
 }

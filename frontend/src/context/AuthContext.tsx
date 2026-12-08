@@ -123,8 +123,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }, []);
 
-  const register = useCallback(async (fullName: string, email: string, password: string) => {
-    const data = await registerRequest(fullName, email, password);
+  const register = useCallback(async (input: {
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    password: string;
+    passwordConfirm: string;
+  }) => {
+    const data = await registerRequest(input);
     accessTokenRef.current = data.accessToken;
     localStorage.removeItem(PREVIEW_STORAGE_KEY);
     setSession({

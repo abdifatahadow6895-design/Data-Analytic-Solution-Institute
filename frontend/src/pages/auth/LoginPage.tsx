@@ -194,8 +194,16 @@ export function LoginPage() {
 
           <p className="mt-6 text-center text-sm text-navy/55">
             Need an account?{' '}
-            <Link to="/register-and-pay" className="font-semibold text-violet hover:underline">
+            <Link to="/register" className="font-semibold text-violet hover:underline">
               Create Student Account
+            </Link>
+            {' · '}
+            <Link to="/register-and-pay" className="font-semibold text-violet hover:underline">
+              Register and pay
+            </Link>
+            {' · '}
+            <Link to="/register-teacher" className="font-semibold text-violet hover:underline">
+              Teacher application
             </Link>
           </p>
           <p className="mt-3 text-center text-sm text-navy/50">

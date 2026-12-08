@@ -17,6 +17,8 @@ const institutionSettingsSchema = new Schema<IInstitutionSettingsDocument>(
     singleton: { type: String, required: true, unique: true, default: 'dasi' },
     monthlyPackagePriceKes: { type: Number, required: true, min: 1, default: 5000 },
     mpesaManualRecipient: { type: String, default: '', maxlength: 20 },
+    publicRegistrationEnabled: { type: Boolean, default: true },
+    maintenanceMode: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false },
 );

@@ -15,16 +15,14 @@ export async function loginRequest(email: string, password: string): Promise<Aut
   return data.data;
 }
 
-export async function registerRequest(
-  fullName: string,
-  email: string,
-  password: string,
-): Promise<AuthResponse['data']> {
-  const { data } = await api.post<AuthResponse>('/auth/register', {
-    fullName,
-    email,
-    password,
-  });
+export async function registerRequest(input: {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+  passwordConfirm: string;
+}): Promise<AuthResponse['data']> {
+  const { data } = await api.post<AuthResponse>('/auth/register', input);
   return data.data;
 }
 

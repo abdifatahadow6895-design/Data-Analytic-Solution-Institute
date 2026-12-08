@@ -37,6 +37,7 @@ export function SettingsPage() {
   const [loaded, setLoaded] = useState(false);
   const [savingRecipient, setSavingRecipient] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [confirmRecipient, setConfirmRecipient] = useState(false);
 
   const applySettings = useCallback((settings: InstitutionSettingsDto) => {
     setRegistrationOpen(settings.publicRegistrationEnabled);
@@ -70,14 +71,22 @@ export function SettingsPage() {
       setRecipientError('Enter a valid M-Pesa recipient, such as +254715238217.');
       return;
     }
+    if (!confirmRecipient) {
+      setRecipientError('Confirm that students must send money to this number before saving.');
+      return;
+    }
     setSavingRecipient(true);
     try {
-      const saved = await updateInstitutionSettings({ mpesaManualRecipient: value });
+      const saved = await updateInstitutionSettings({
+        mpesaManualRecipient: value,
+        confirmRecipient: true,
+      });
       if (!saved.recipientConfigured || !saved.manualRecipient) {
         setRecipientError('The recipient was not saved.');
         return;
       }
       applySettings(saved);
+      setConfirmRecipient(false);
       setRecipientNote(`M-Pesa recipient saved: ${saved.manualRecipient}.`);
     } catch (err) {
       setRecipientNote(null);
@@ -142,6 +151,18 @@ export function SettingsPage() {
           placeholder={OFFICIAL_RECIPIENT}
           className="w-full rounded-md border border-navy/15 px-3 py-2 text-sm"
         />
+        <label className="flex items-start gap-2 text-sm text-navy/80">
+          <input
+            type="checkbox"
+            checked={confirmRecipient}
+            onChange={(event) => setConfirmRecipient(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-royal"
+          />
+          <span>
+            I confirm students must Send Money to this number. The official default is {OFFICIAL_RECIPIENT}.
+            An arbitrary Kenyan mobile is not used unless this box is checked.
+          </span>
+        </label>
         {recipientError ? <p className="text-sm text-red-600">{recipientError}</p> : null}
         {recipientNote ? <p className="text-sm text-emerald-700">{recipientNote}</p> : null}
         <button

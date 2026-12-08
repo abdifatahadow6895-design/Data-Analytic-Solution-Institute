@@ -7,12 +7,23 @@ export const OFFICIAL_MONTHLY_PACKAGE_PRICE_KES = 5000;
 /** Confirmed contact number and M-Pesa Send Money recipient. */
 export const OFFICIAL_MPESA_RECIPIENT = '+254715238217';
 
-export function isConfirmedMpesaRecipient(value: string | undefined | null): boolean {
+export function isOfficialMpesaRecipient(value: string | undefined | null): boolean {
   const digits = (value ?? '').replace(/\D/g, '');
-  if (!digits) return false;
-  if (digits === '254715238217' || digits === '0715238217' || digits === '715238217') return true;
-  if (/^2547\d{8}$/.test(digits) || /^07\d{8}$/.test(digits)) return true;
-  return digits.startsWith('15') && digits.length >= 5 && digits.length <= 15;
+  return digits === '254715238217' || digits === '0715238217' || digits === '715238217';
+}
+
+/** Format check for a Super-Admin-confirmed alternative. Not treated as confirmed by itself. */
+export function isValidKenyanMpesaMobile(value: string | undefined | null): boolean {
+  const digits = (value ?? '').replace(/\D/g, '');
+  return /^2547\d{8}$/.test(digits) || /^07\d{8}$/.test(digits);
+}
+
+export function isConfirmedMpesaRecipient(value: string | undefined | null): boolean {
+  return isOfficialMpesaRecipient(value);
+}
+
+export function canStoreMpesaRecipient(value: string | undefined | null): boolean {
+  return isOfficialMpesaRecipient(value) || isValidKenyanMpesaMobile(value);
 }
 
 export function displayMpesaRecipient(value: string): string {
@@ -35,9 +46,9 @@ export async function getMonthlyPackagePriceKes(): Promise<number> {
 export async function resolveMpesaRecipient(): Promise<string | null> {
   const doc = await InstitutionSettings.findOne({ singleton: 'dasi' }).select('mpesaManualRecipient').lean();
   const fromDb = doc?.mpesaManualRecipient?.trim();
-  if (isConfirmedMpesaRecipient(fromDb)) return displayMpesaRecipient(fromDb ?? '');
+  if (fromDb && canStoreMpesaRecipient(fromDb)) return displayMpesaRecipient(fromDb);
   const fromEnv = process.env.MPESA_MANUAL_RECIPIENT?.trim();
-  if (isConfirmedMpesaRecipient(fromEnv)) return displayMpesaRecipient(fromEnv ?? '');
+  if (isOfficialMpesaRecipient(fromEnv)) return displayMpesaRecipient(fromEnv ?? '');
   return OFFICIAL_MPESA_RECIPIENT;
 }
 
@@ -99,7 +110,7 @@ function presentSettings(doc: {
   maintenanceMode?: boolean;
 } | null): InstitutionSettingsView {
   const savedRecipient = doc?.mpesaManualRecipient?.trim() ?? '';
-  const recipientConfigured = isConfirmedMpesaRecipient(savedRecipient);
+  const recipientConfigured = canStoreMpesaRecipient(savedRecipient);
   const storedPrice = doc?.monthlyPackagePriceKes;
   return {
     monthlyPackagePriceKes:
@@ -151,13 +162,19 @@ export async function updateInstitutionSettings(
   input: {
     monthlyPackagePriceKes?: number;
     mpesaManualRecipient?: string;
+    confirmRecipient?: boolean;
     publicRegistrationEnabled?: boolean;
     maintenanceMode?: boolean;
   },
   adminId: string,
 ): Promise<InstitutionSettingsView> {
-  if (input.mpesaManualRecipient !== undefined && !isConfirmedMpesaRecipient(input.mpesaManualRecipient)) {
-    throw new ApiError(400, 'Enter a valid M-Pesa recipient, such as +254715238217.');
+  if (input.mpesaManualRecipient !== undefined) {
+    if (input.confirmRecipient !== true) {
+      throw new ApiError(400, 'Confirm the M-Pesa recipient before saving a change.');
+    }
+    if (!canStoreMpesaRecipient(input.mpesaManualRecipient)) {
+      throw new ApiError(400, 'Enter a valid M-Pesa recipient, such as +254715238217.');
+    }
   }
   if (
     input.monthlyPackagePriceKes !== undefined &&
@@ -177,6 +194,7 @@ export async function updateInstitutionSettings(
       maintenanceMode: false,
     });
   if (input.monthlyPackagePriceKes !== undefined) doc.monthlyPackagePriceKes = input.monthlyPackagePriceKes;
+  const previousRecipient = doc.mpesaManualRecipient?.trim() || OFFICIAL_MPESA_RECIPIENT;
   if (input.mpesaManualRecipient !== undefined) {
     doc.mpesaManualRecipient = displayMpesaRecipient(input.mpesaManualRecipient);
   }
@@ -197,13 +215,20 @@ export async function updateInstitutionSettings(
       recipientConfigured: saved.recipientConfigured,
       publicRegistrationEnabled: saved.publicRegistrationEnabled,
       maintenanceMode: saved.maintenanceMode,
+      ...(input.mpesaManualRecipient !== undefined
+        ? {
+            previousRecipient,
+            newRecipient: saved.manualRecipient,
+            recipientConfirmed: true,
+          }
+        : {}),
     },
   });
   return saved;
 }
 
 export async function updateInstitutionBilling(
-  input: { monthlyPackagePriceKes?: number; mpesaManualRecipient?: string },
+  input: { monthlyPackagePriceKes?: number; mpesaManualRecipient?: string; confirmRecipient?: boolean },
   adminId: string,
 ) {
   return updateInstitutionSettings(input, adminId);

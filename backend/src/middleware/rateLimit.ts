@@ -13,15 +13,17 @@ interface RateLimitOptions {
   windowMs: number;
   max: number;
   keyPrefix: string;
+  /** Tests skip unless this is false (used to prove the limiter itself). */
+  skipWhenTest?: boolean;
 }
 
 /**
- * Lightweight in-memory rate limiter for auth endpoints.
+ * Lightweight in-memory rate limiter for auth and public payment endpoints.
  * Sufficient for single-instance deployments; swap for Redis in multi-node production.
  */
-export function rateLimit({ windowMs, max, keyPrefix }: RateLimitOptions) {
+export function rateLimit({ windowMs, max, keyPrefix, skipWhenTest = true }: RateLimitOptions) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (env.isTest) {
+    if (skipWhenTest && env.isTest) {
       next();
       return;
     }
@@ -65,4 +67,18 @@ export const forgotPasswordRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
   keyPrefix: 'auth-forgot',
+});
+
+/** Public register-and-pay: 10 attempts / 15 minutes per IP */
+export const registerAndPayRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'payments-register',
+});
+
+/** Public transaction-reference submit: 20 attempts / 15 minutes per IP */
+export const submitReferenceRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: 'payments-reference',
 });

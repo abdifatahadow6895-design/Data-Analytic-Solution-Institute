@@ -35,6 +35,18 @@ export function errorHandler(
     res.status(409).json({ success: false, message: 'That value is already in use' });
     return;
   }
+  const status =
+    typeof err === 'object' && err && 'status' in err ? Number(err.status) : undefined;
+  const statusCode =
+    typeof err === 'object' && err && 'statusCode' in err ? Number(err.statusCode) : undefined;
+  if (status === 413 || statusCode === 413) {
+    res.status(413).json({
+      success: false,
+      message: 'Request body is too large. JSON requests are limited to 1 MB.',
+    });
+    return;
+  }
+
   const name = err instanceof Error ? err.name : '';
   if (name === 'CastError' || name === 'ValidationError') {
     res.status(400).json({ success: false, message: 'The request could not be processed' });

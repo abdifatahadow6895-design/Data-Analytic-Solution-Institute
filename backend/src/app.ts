@@ -8,6 +8,9 @@ import routes from './routes';
 import { notFound } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
 
+/** JSON APIs only. PDF uploads use Multer (15 MB) and are not parsed as JSON. */
+export const JSON_BODY_LIMIT = '1mb';
+
 /**
  * Express application factory.
  * Separated from server.ts so the app can be imported in tests without binding a port.
@@ -34,7 +37,7 @@ export function createApp() {
   if (!env.isTest) {
     app.use(morgan(env.isDev ? 'dev' : 'combined'));
   }
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
 

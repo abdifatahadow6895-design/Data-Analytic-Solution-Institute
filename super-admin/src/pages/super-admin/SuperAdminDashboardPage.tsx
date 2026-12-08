@@ -16,9 +16,20 @@ import { useAuth } from '@/context/AuthContext';
 interface LiveStats {
   totalUsers: number;
   teachers: number;
+  pendingTeachers?: number;
   students: number;
   suspendedAccounts: number;
   superAdmins: number;
+  publishedCourses?: number;
+  pendingPayments?: number;
+}
+
+interface AuditEvent {
+  id: string;
+  action: string;
+  resource: string;
+  success: boolean;
+  at: string;
 }
 
 function DarkKpi({
@@ -58,6 +69,7 @@ function DarkKpi({
 export function SuperAdminDashboardPage() {
   const { isAuthenticated, isPreview } = useAuth();
   const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
+  const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [statsNote, setStatsNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,7 +84,8 @@ export function SuperAdminDashboardPage() {
         const { data } = await api.get('/super-admin/dashboard');
         if (!cancelled) {
           setLiveStats(data.data.stats as LiveStats);
-          setStatsNote('Live user counts loaded from the Super Admin API.');
+          setAudit((data.data.audit as AuditEvent[]) ?? []);
+          setStatsNote('Counts and recent audit events loaded from the API.');
         }
       } catch {
         if (!cancelled) {
@@ -135,10 +148,10 @@ export function SuperAdminDashboardPage() {
         />
         <DarkKpi
           label="Courses"
-          value="—"
+          value={liveStats?.publishedCourses === undefined ? '—' : String(liveStats.publishedCourses)}
           icon={BookOpen}
           accent="#3B82F6"
-          hint="Open Courses for the live catalogue"
+          hint="Published catalogue courses"
         />
         <DarkKpi
           label="Students"
@@ -148,11 +161,11 @@ export function SuperAdminDashboardPage() {
           hint={liveStats ? 'Live student accounts' : 'Live count not loaded'}
         />
         <DarkKpi
-          label="Revenue"
-          value="—"
+          label="Pending payments"
+          value={liveStats?.pendingPayments === undefined ? '—' : String(liveStats.pendingPayments)}
           icon={CreditCard}
           accent="#F97316"
-          hint="Not calculated. Open Payments for live records."
+          hint="Awaiting Super Admin verification"
         />
       </div>
 
@@ -188,20 +201,17 @@ export function SuperAdminDashboardPage() {
             </Link>
           </div>
           <p className="text-sm text-slate-400">
-            Sample payment rows have been removed from this page so they are not read as receipts.
-            Pending and verified payments are listed only on the Payments screen.
+            {liveStats?.pendingPayments === undefined
+              ? 'Pending payments load with the dashboard.'
+              : `${liveStats.pendingPayments} payment(s) waiting for verification. Open Payments to approve or reject a reference.`}
           </p>
         </section>
         <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5 xl:col-span-2">
           <h2 className="text-sm font-semibold text-white">System Health</h2>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
-              <span>API</span>
-              <Badge variant="warning">Not checked</Badge>
-            </li>
-            <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
-              <span>Auth service</span>
-              <Badge variant="warning">Not checked</Badge>
+              <span>Pending teachers</span>
+              <strong className="text-white">{liveStats?.pendingTeachers ?? '—'}</strong>
             </li>
             <li className="flex justify-between border-b border-white/5 pb-2 text-slate-300">
               <span>Suspended accounts</span>
@@ -234,10 +244,22 @@ export function SuperAdminDashboardPage() {
       </div>
 
       <section className="rounded-2xl border border-white/8 bg-[#0f172a] p-5">
-        <h2 className="text-sm font-semibold text-white">Audit log</h2>
-        <p className="mt-2 text-sm text-slate-400">
-          A live audit browser is not available on this screen. The API still writes audit events for sign-in, payments, and settings changes.
-        </p>
+        <h2 className="text-sm font-semibold text-white">Recent audit events</h2>
+        {audit.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">No audit events have been loaded yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-white/5">
+            {audit.map((event) => (
+              <li key={event.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium text-white">{event.action}</p>
+                  <p className="text-xs text-slate-500">{event.resource || '—'}</p>
+                </div>
+                <span className="text-xs text-slate-500">{event.success ? 'ok' : 'failed'} · {event.at}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

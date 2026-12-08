@@ -230,6 +230,73 @@ describe('Authentication and Super Admin authorization', () => {
     expect(refreshRes.headers['set-cookie']).toBeTruthy();
   });
 
+  it('refreshes only active student and Super Admin sessions', async () => {
+    await createUser({
+      email: 'active-student@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const student = await login(app, 'active-student@example.com', 'Password123!');
+    const studentRefresh = await request(app).post('/api/auth/refresh').set('Cookie', student.cookies);
+    expect(studentRefresh.status).toBe(200);
+
+    await createUser({
+      email: 'active-sa@example.com',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const admin = await login(app, 'active-sa@example.com', 'Password123!');
+    const adminRefresh = await request(app).post('/api/auth/refresh').set('Cookie', admin.cookies);
+    expect(adminRefresh.status).toBe(200);
+    expect(adminRefresh.body.data.user.role).toBe('super_admin');
+  });
+
+  it('does not refresh pending or rejected teacher sessions', async () => {
+    const pendingUser = await createUser({
+      email: 'pending-refresh@example.com',
+      password: 'Password123!',
+      role: 'teacher',
+    });
+    const pendingLogin = await login(app, 'pending-refresh@example.com', 'Password123!');
+    await mongoose.connection.collection('users').updateOne(
+      { _id: pendingUser._id },
+      { $set: { status: 'pending' } },
+    );
+    const pendingRefresh = await request(app).post('/api/auth/refresh').set('Cookie', pendingLogin.cookies);
+    expect(pendingRefresh.status).toBe(403);
+    expect(await RefreshToken.countDocuments({ user: pendingUser._id, revokedAt: { $exists: false } })).toBe(0);
+
+    const rejectedUser = await createUser({
+      email: 'rejected-refresh@example.com',
+      password: 'Password123!',
+      role: 'teacher',
+    });
+    const rejectedLogin = await login(app, 'rejected-refresh@example.com', 'Password123!');
+    await mongoose.connection.collection('users').updateOne(
+      { _id: rejectedUser._id },
+      { $set: { status: 'rejected' } },
+    );
+    const rejectedRefresh = await request(app).post('/api/auth/refresh').set('Cookie', rejectedLogin.cookies);
+    expect(rejectedRefresh.status).toBe(403);
+    expect(await RefreshToken.countDocuments({ user: rejectedUser._id, revokedAt: { $exists: false } })).toBe(0);
+  });
+
+  it('does not refresh a suspended account', async () => {
+    const suspended = await createUser({
+      email: 'suspended-refresh@example.com',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const session = await login(app, 'suspended-refresh@example.com', 'Password123!');
+    await mongoose.connection.collection('users').updateOne(
+      { _id: suspended._id },
+      { $set: { status: 'suspended' } },
+    );
+    const refreshRes = await request(app).post('/api/auth/refresh').set('Cookie', session.cookies);
+    expect(refreshRes.status).toBe(403);
+    expect(await RefreshToken.countDocuments({ user: suspended._id, revokedAt: { $exists: false } })).toBe(0);
+  });
+
   it('authorization uses database role, not token role claim', async () => {
     const student = await createUser({
       email: 'claim@example.com',

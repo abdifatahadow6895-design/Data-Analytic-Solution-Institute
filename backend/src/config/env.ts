@@ -182,10 +182,6 @@ export const env = {
     /** Live STK only when all Daraja credentials are configured */
     liveEnabled: mpesaCredentialsComplete && data.NODE_ENV === 'production',
     /**
-     * Student self-complete is only available outside production.
-     * A production server without Daraja stays on manual verification.
-     */
-    /**
      * Student self-complete exists only for the automated test database.
      * A live Atlas URI never enables it, including when NODE_ENV is development.
      */

@@ -213,6 +213,10 @@ export async function reviewTeacherApplication(
   teacher.reviewedAt = new Date();
   if (decision.status === 'rejected') {
     teacher.rejectionReason = decision.reason?.trim() || 'Application was not approved';
+    await RefreshToken.updateMany(
+      { user: teacher._id, revokedAt: { $exists: false } },
+      { $set: { revokedAt: new Date() } },
+    );
   }
   await teacher.save();
   const { notifyUser } = await import('../notifications/notificationService');
@@ -364,9 +368,20 @@ export async function refreshSession(
   }
 
   const user = await User.findById(payload.sub);
-  if (!user || user.status === 'suspended') {
-    stored.revokedAt = new Date();
-    await stored.save();
+  if (!user || user.status !== 'active') {
+    await RefreshToken.updateMany(
+      { user: stored.user, revokedAt: { $exists: false } },
+      { $set: { revokedAt: new Date() } },
+    );
+    if (user?.role === 'teacher' && user.status === 'pending') {
+      throw new ApiError(403, 'Your teacher application is awaiting Super Admin approval.');
+    }
+    if (user?.role === 'teacher' && user.status === 'rejected') {
+      throw new ApiError(403, 'Your teacher application was not approved.');
+    }
+    if (user?.status === 'suspended') {
+      throw new ApiError(403, 'Account is suspended');
+    }
     throw new ApiError(401, 'Authentication required');
   }
 

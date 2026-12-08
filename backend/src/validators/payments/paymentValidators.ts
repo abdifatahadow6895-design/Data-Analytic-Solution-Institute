@@ -72,10 +72,15 @@ export const updatePackageSchema = z
   .object({
     monthlyPackagePriceKes: z.number().int().min(1).max(1_000_000).optional(),
     mpesaManualRecipient: z.string().trim().min(5).max(20).optional(),
+    confirmRecipient: z.literal(true).optional(),
   })
   .strict()
   .refine((value) => value.monthlyPackagePriceKes !== undefined || value.mpesaManualRecipient !== undefined, {
     message: 'Provide a package price or a recipient number',
+  })
+  .refine((value) => value.mpesaManualRecipient === undefined || value.confirmRecipient === true, {
+    message: 'Confirm the M-Pesa recipient before saving a change',
+    path: ['confirmRecipient'],
   });
 
 export const updateCoursePricingSchema = z

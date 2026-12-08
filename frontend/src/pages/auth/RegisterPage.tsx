@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
-import api from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
+import { roleHomePath } from '@/utils/roles';
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { register } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -23,14 +25,14 @@ export function RegisterPage() {
     }
     setLoading(true);
     try {
-      await api.post('/auth/register', {
+      const user = await register({
         fullName: fullName.trim(),
         email: email.trim(),
         phoneNumber: phoneNumber.trim(),
         password,
         passwordConfirm,
       });
-      navigate('/login', { replace: true });
+      navigate(roleHomePath(user.role), { replace: true });
     } catch (err) {
       setError(
         isAxiosError(err)

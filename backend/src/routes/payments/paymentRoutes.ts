@@ -22,6 +22,7 @@ import {
   testFailPayment,
 } from '../../controllers/payments/paymentController';
 import { authenticate, authorize } from '../../middleware/auth';
+import { registerAndPayRateLimit, submitReferenceRateLimit } from '../../middleware/rateLimit';
 import { validateBody } from '../../middleware/validate';
 import {
   adminRejectPaymentSchema,
@@ -41,9 +42,15 @@ router.get('/mpesa/status', mpesaStatus);
 router.post('/mpesa/callback', mpesaCallback);
 
 /** Public payment-first registration */
-router.post('/register-and-pay', validateBody(registerAndPaySchema), registerAndPayHandler);
+router.post(
+  '/register-and-pay',
+  registerAndPayRateLimit,
+  validateBody(registerAndPaySchema),
+  registerAndPayHandler,
+);
 router.post(
   '/submit-reference',
+  submitReferenceRateLimit,
   validateBody(
     submitTransactionReferenceSchema.extend({
       email: z.string().trim().email(),

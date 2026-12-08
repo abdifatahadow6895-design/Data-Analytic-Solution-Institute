@@ -982,7 +982,7 @@ export async function submitTransactionReference(
     _id: { $ne: payment._id },
   });
   if (duplicate) {
-    throw new ApiError(409, 'This transaction reference was already used for a verified payment');
+    throw new ApiError(409, 'This transaction reference was already submitted');
   }
 
   payment.transactionReference = ref;

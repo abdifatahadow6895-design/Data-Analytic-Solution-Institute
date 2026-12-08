@@ -3,7 +3,7 @@ import {
   getInstitutionSettingsHandler,
   updateInstitutionSettingsHandler,
 } from '../../controllers/institution/siteController';
-import { getDashboard } from '../../controllers/super-admin/dashboardController';
+import { getDashboard, listAuditLogs } from '../../controllers/super-admin/dashboardController';
 import {
   approveTeacher,
   listTeachers,
@@ -21,6 +21,7 @@ router.use(authenticate);
 router.use(authorize('super_admin'));
 
 router.get('/dashboard', getDashboard);
+router.get('/audit', listAuditLogs);
 router.get('/teachers', listTeachers);
 router.post('/teachers/:id/approve', validateBody(reviewTeacherSchema), approveTeacher);
 router.post('/teachers/:id/reject', validateBody(reviewTeacherSchema), rejectTeacher);

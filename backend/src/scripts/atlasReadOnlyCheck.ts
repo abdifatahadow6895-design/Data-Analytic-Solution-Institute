@@ -24,7 +24,23 @@ async function main() {
   const db = mongoose.connection.db;
   if (!db) throw new Error('Connected without a database handle');
   const names = (await db.listCollections().toArray()).map((item) => item.name).sort();
-  const wanted = ['users', 'courses', 'payments', 'subscriptions', 'notifications', 'coursematerials'];
+  const wanted = [
+    'users',
+    'courses',
+    'payments',
+    'subscriptions',
+    'notifications',
+    'coursematerials',
+    'institutionsettings',
+    'enrollments',
+    'auditlogs',
+    'refreshtokens',
+  ];
+  const indexes: Record<string, string[]> = {};
+  for (const name of names) {
+    const listed = await db.collection(name).indexes();
+    indexes[name] = listed.map((index) => index.name ?? JSON.stringify(index.key));
+  }
   const counts: Record<string, number | null> = {};
   for (const name of wanted) {
     counts[name] = names.includes(name) ? await db.collection(name).countDocuments() : null;
@@ -56,6 +72,8 @@ async function main() {
         roles,
         coursePricing,
         paymentStates,
+        collectionsAll: names,
+        indexes,
       },
       null,
       2,

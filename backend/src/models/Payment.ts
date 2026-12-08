@@ -112,8 +112,6 @@ const paymentSchema = new Schema<IPaymentDocument>(
       trim: true,
       uppercase: true,
       maxlength: 64,
-      unique: true,
-      sparse: true,
     },
     checkoutRequestId: {
       type: String,
@@ -163,6 +161,18 @@ const paymentSchema = new Schema<IPaymentDocument>(
   },
 );
 
+export const TRANSACTION_REFERENCE_INDEX_NAME = 'transactionReference_1';
+
+/** Unique among non-empty strings only. Missing, null, and "" are excluded. */
+export const TRANSACTION_REFERENCE_INDEX_OPTIONS = {
+  unique: true,
+  name: TRANSACTION_REFERENCE_INDEX_NAME,
+  partialFilterExpression: {
+    transactionReference: { $type: 'string', $gt: '' },
+  },
+} as const;
+
+paymentSchema.index({ transactionReference: 1 }, TRANSACTION_REFERENCE_INDEX_OPTIONS);
 paymentSchema.index({ student: 1, createdAt: -1 });
 paymentSchema.index({ course: 1, status: 1 });
 paymentSchema.index({ status: 1, verificationMethod: 1 });

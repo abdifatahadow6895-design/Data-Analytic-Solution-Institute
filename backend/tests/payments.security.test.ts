@@ -690,7 +690,7 @@ describe('Course payments and subscription access', () => {
     const saved = await request(app)
       .patch('/api/super-admin/settings')
       .set('Authorization', `Bearer ${token}`)
-      .send({ mpesaManualRecipient: '0715238217' });
+      .send({ mpesaManualRecipient: '0715238217', confirmRecipient: true });
     expect(saved.status).toBe(200);
     expect(saved.body.data.manualRecipient).toBe('+254715238217');
     expect(saved.body.data.recipientConfigured).toBe(true);
@@ -710,11 +710,11 @@ describe('Course payments and subscription access', () => {
     await request(app)
       .patch('/api/super-admin/settings')
       .set('Authorization', `Bearer ${token}`)
-      .send({ mpesaManualRecipient: '+254715238217' });
+      .send({ mpesaManualRecipient: '+254715238217', confirmRecipient: true });
     const rejected = await request(app)
       .patch('/api/super-admin/settings')
       .set('Authorization', `Bearer ${token}`)
-      .send({ mpesaManualRecipient: '12345' });
+      .send({ mpesaManualRecipient: '12345', confirmRecipient: true });
     expect(rejected.status).toBe(400);
     expect(rejected.body.success).not.toBe(true);
 
@@ -722,6 +722,28 @@ describe('Course payments and subscription access', () => {
       .get('/api/super-admin/settings')
       .set('Authorization', `Bearer ${token}`);
     expect(reloaded.body.data.manualRecipient).toBe('+254715238217');
+  });
+
+  it('does not treat an arbitrary Kenyan mobile as the confirmed recipient without confirmation', async () => {
+    const token = await superAdminToken();
+    const denied = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '0715238099' });
+    expect(denied.status).toBe(400);
+
+    const saved = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '0715238099', confirmRecipient: true });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.manualRecipient).toBe('+254715238099');
+
+    const restored = await request(app)
+      .patch('/api/super-admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ mpesaManualRecipient: '+254715238217', confirmRecipient: true });
+    expect(restored.body.data.manualRecipient).toBe('+254715238217');
   });
 
   it('refuses settings changes from anonymous users and students', async () => {
@@ -928,6 +950,96 @@ describe('Course payments and subscription access', () => {
     expect(statuses).toEqual([200, 409]);
     const saved = await Payment.countDocuments({ transactionReference: 'RACEREF100' });
     expect(saved).toBe(1);
+  });
+
+  it('allows multiple pending payments with no transaction reference', async () => {
+    const course = await seedCourse();
+    const first = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Pending One',
+      email: 'pending-one@dasi.test',
+      phoneNumber: '0710000301',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const second = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Pending Two',
+      email: 'pending-two@dasi.test',
+      phoneNumber: '0710000302',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    const stored = await Payment.find({}).sort({ createdAt: 1 });
+    expect(stored).toHaveLength(2);
+    expect(stored.every((row) => row.status === 'pending')).toBe(true);
+    expect(stored.every((row) => row.transactionReference === undefined)).toBe(true);
+    const raw = await Payment.collection.find({}).project({ transactionReference: 1 }).toArray();
+    expect(raw.every((row) => !Object.prototype.hasOwnProperty.call(row, 'transactionReference'))).toBe(true);
+  });
+
+  it('keeps the first pending payment intact when another pending payment is created', async () => {
+    const course = await seedCourse();
+    const first = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Keep Pending',
+      email: 'keep-pending@dasi.test',
+      phoneNumber: '0710000303',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const paymentId = first.body.data.payment.id as string;
+    const before = await Payment.collection.findOne({ _id: new mongoose.Types.ObjectId(paymentId) });
+    await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Later Pending',
+      email: 'later-pending@dasi.test',
+      phoneNumber: '0710000304',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const after = await Payment.collection.findOne({ _id: new mongoose.Types.ObjectId(paymentId) });
+    expect(after?.status).toBe('pending');
+    expect(after?.amount).toBe(before?.amount);
+    expect(String(after?.student)).toBe(String(before?.student));
+    expect(Object.prototype.hasOwnProperty.call(after ?? {}, 'transactionReference')).toBe(false);
+  });
+
+  it('does not treat empty-string transaction references as unique collisions', async () => {
+    const course = await seedCourse();
+    const studentA = await createUser({
+      email: 'empty-ref-a@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const studentB = await createUser({
+      email: 'empty-ref-b@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    await Payment.createIndexes();
+    const base = {
+      course: course._id,
+      selectedCourseIds: [course._id],
+      pricingModel: 'one_time' as const,
+      amount: 5000,
+      currency: 'KES',
+      provider: 'mpesa' as const,
+      mode: 'manual' as const,
+      verificationMethod: 'manual' as const,
+      phoneNumber: '+254710000305',
+      status: 'pending' as const,
+      transactionReference: '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const result = await Payment.collection.insertMany([
+      { ...base, student: studentA._id },
+      { ...base, student: studentB._id },
+    ]);
+    expect(result.insertedCount).toBe(2);
   });
 });
 

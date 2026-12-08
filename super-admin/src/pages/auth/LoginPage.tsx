@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Shield } from 'lucide-react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { useAuth } from '@/context/AuthContext';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
+import api from '@/services/api';
 import { APP_NAME, APP_SLOGAN } from '@/utils/constants';
 import type { UserRole } from '@/types';
 import { roleHomePath } from '@/utils/roles';
@@ -24,11 +25,31 @@ const allowed: UserRole[] = ['super_admin'];
 export function LoginPage() {
   const { isAuthenticated, isPreview, session, login, previewAs, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [firstSetupOpen, setFirstSetupOpen] = useState(false);
+  const registered = Boolean((location.state as { registered?: boolean } | null)?.registered);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .get('/auth/initial-super-admin/availability')
+      .then((res) => {
+        if (!cancelled && res.data?.data?.open === true) {
+          setFirstSetupOpen(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFirstSetupOpen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if ((isAuthenticated || isPreview) && session && allowed.includes(session.user.role)) {
     return <Navigate to={roleHomePath(session.user.role)} replace />;
@@ -80,6 +101,12 @@ export function LoginPage() {
         <p className="mt-2 text-sm text-navy/60">
           {APP_NAME} — the sole management dashboard for the institute. {APP_SLOGAN}
         </p>
+
+        {registered ? (
+          <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            Your Super Admin account is ready. Sign in with the email and password you just created.
+          </p>
+        ) : null}
 
         <form className="mt-7 space-y-4" onSubmit={onSubmit}>
           <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
@@ -137,6 +164,15 @@ export function LoginPage() {
             {loading ? 'Signing in…' : 'Sign In'}
           </button>
         </form>
+
+        {firstSetupOpen ? (
+          <p className="mt-6 text-center text-sm text-navy/70">
+            First institution owner?{' '}
+            <Link to="/auth/setup" className="font-semibold text-violet hover:underline">
+              Create First Super Admin Account
+            </Link>
+          </p>
+        ) : null}
 
         {import.meta.env.DEV ? (
           <div className="mt-8 border-t border-navy/10 pt-6">

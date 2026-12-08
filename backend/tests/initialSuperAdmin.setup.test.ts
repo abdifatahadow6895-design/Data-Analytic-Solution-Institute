@@ -90,9 +90,111 @@ describe('Initial Super Admin setup', () => {
     expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
   });
 
-  it('does not disclose setup availability on GET', async () => {
+  it('does not disclose setup availability on GET /initial-super-admin', async () => {
     const res = await request(app).get('/api/auth/initial-super-admin');
     expect(res.status).toBe(404);
+  });
+
+  it('reports public first-registration availability as only { open }', async () => {
+    const openRes = await request(app).get('/api/auth/initial-super-admin/availability');
+    expect(openRes.status).toBe(200);
+    expect(openRes.body.data).toEqual({ open: true });
+    expect(JSON.stringify(openRes.body.data)).not.toMatch(/@/);
+    expect(openRes.body.data.administrators).toBeUndefined();
+    expect(openRes.body.data.email).toBeUndefined();
+
+    await createUser({
+      email: 'existing-owner@institute.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+
+    const closedRes = await request(app).get('/api/auth/initial-super-admin/availability');
+    expect(closedRes.status).toBe(200);
+    expect(closedRes.body.data).toEqual({ open: false });
+    expect(Object.keys(closedRes.body.data)).toEqual(['open']);
+    expect(JSON.stringify(closedRes.body)).not.toContain('existing-owner');
+  });
+
+  it('lets the owner create the first Super Admin without a setup token', async () => {
+    const created = await request(app).post('/api/auth/initial-super-admin').send({
+      fullName: 'Institution Owner',
+      email: 'owner-public@institute.test',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.administrator.role).toBe('super_admin');
+    expect(created.body.data.administrator.password).toBeUndefined();
+    expect(created.body.data.administrator.passwordHash).toBeUndefined();
+    expect(created.headers['set-cookie']).toBeUndefined();
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'owner-public@institute.test',
+      password: 'OwnerPass123',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.role).toBe('super_admin');
+    expect(loginRes.body.data.accessToken).toBeTruthy();
+
+    const closed = await request(app).get('/api/auth/initial-super-admin/availability');
+    expect(closed.body.data).toEqual({ open: false });
+
+    const replay = await request(app).post('/api/auth/initial-super-admin').send({
+      fullName: 'Second Owner',
+      email: 'second-public@institute.test',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+    });
+    expect(replay.status).toBe(410);
+    expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
+  });
+
+  it('does not overwrite an existing Super Admin via public first registration', async () => {
+    const existing = await createUser({
+      email: 'keep-owner@institute.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const res = await request(app).post('/api/auth/initial-super-admin').send({
+      fullName: 'Intruder',
+      email: 'intruder-public@institute.test',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+    });
+    expect(res.status).toBe(410);
+    expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
+    const stored = await User.findById(existing._id);
+    expect(stored?.email).toBe('keep-owner@institute.test');
+    expect(stored?.role).toBe('super_admin');
+  });
+
+  it('allows only one Super Admin when two public registrations run at the same time', async () => {
+    const payload = {
+      fullName: 'Institution Owner',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+    };
+    const [first, second] = await Promise.all([
+      request(app).post('/api/auth/initial-super-admin').send({ ...payload, email: 'public-a@institute.test' }),
+      request(app).post('/api/auth/initial-super-admin').send({ ...payload, email: 'public-b@institute.test' }),
+    ]);
+    const created = [first, second].filter((row) => row.status === 201);
+    expect(created).toHaveLength(1);
+    expect([first.status, second.status].sort()).toEqual(expect.arrayContaining([201]));
+    expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
+  });
+
+  it('rejects a role field on public first Super Admin registration', async () => {
+    const res = await request(app).post('/api/auth/initial-super-admin').send({
+      fullName: 'Institution Owner',
+      email: 'role-inject@institute.test',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+      role: 'super_admin',
+    });
+    expect(res.status).toBe(403);
+    expect(await User.countDocuments({ role: 'super_admin' })).toBe(0);
   });
 
   it('rejects an expired setup token', async () => {
@@ -194,6 +296,19 @@ describe('Initial Super Admin setup', () => {
     ]);
     const statuses = [first.status, second.status].sort();
     expect(statuses).toEqual([201, 400]);
+    expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
+  });
+
+  it('still accepts the private setup token after public registration is available', async () => {
+    const { rawToken } = await issueInitialSuperAdminSetupToken();
+    const created = await request(app).post('/api/auth/initial-super-admin').send({
+      token: rawToken,
+      fullName: 'Token Owner',
+      email: 'token-owner@institute.test',
+      password: 'OwnerPass123',
+      passwordConfirm: 'OwnerPass123',
+    });
+    expect(created.status).toBe(201);
     expect(await User.countDocuments({ role: 'super_admin' })).toBe(1);
   });
 

@@ -104,7 +104,10 @@ export const initialSuperAdminPreviewSchema = z
 
 export const initialSuperAdminSetupSchema = z
   .object({
-    token: z.string().trim().min(16).max(200),
+    token: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().trim().min(16).max(200).optional(),
+    ),
     fullName: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
     password: passwordSchema,

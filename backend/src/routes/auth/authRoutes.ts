@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   completeInitialSuperAdmin,
   forgotPassword,
+  initialSuperAdminAvailability,
   previewInitialSuperAdmin,
   login,
   logout,
@@ -63,6 +64,11 @@ router.post(
   resetPasswordRateLimit,
   validateBody(resetPasswordSchema),
   resetPassword,
+);
+router.get(
+  '/initial-super-admin/availability',
+  initialSuperAdminSetupRateLimit,
+  initialSuperAdminAvailability,
 );
 router.post(
   '/initial-super-admin/preview',

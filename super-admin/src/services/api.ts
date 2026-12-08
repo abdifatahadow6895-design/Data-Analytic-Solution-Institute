@@ -46,7 +46,11 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
     if (error.response?.status === 401 && original && !original._retry) {
-      if (original.url?.includes('/auth/refresh') || original.url?.includes('/auth/login')) {
+      if (
+        original.url?.includes('/auth/refresh') ||
+        original.url?.includes('/auth/login') ||
+        original.url?.includes('/auth/initial-super-admin')
+      ) {
         return Promise.reject(error);
       }
       original._retry = true;

@@ -11,6 +11,22 @@ import { writeAuditLog } from '../audit/auditService';
 
 const DEFAULT_TTL_HOURS = 48;
 const RESERVE_MS = 120_000;
+const SETUP_CLOSED = 'This setup link is invalid, expired, or has already been used.';
+
+export type InitialSuperAdminSetupInput = {
+  token?: string;
+  fullName: string;
+  email: string;
+  password: string;
+};
+
+function mongoErrorCode(error: unknown): number | undefined {
+  if (typeof error === 'object' && error && 'code' in error) {
+    const code = (error as { code: unknown }).code;
+    return typeof code === 'number' ? code : undefined;
+  }
+  return undefined;
+}
 
 export function initialSetupTtlHours(): number {
   const raw = process.env.INITIAL_SUPER_ADMIN_SETUP_TTL_HOURS;
@@ -27,6 +43,12 @@ export async function superAdminExists(): Promise<boolean> {
 function hashesMatch(incomingHex: string, storedHex: string | undefined): boolean {
   if (!storedHex || incomingHex.length !== storedHex.length) return false;
   return crypto.timingSafeEqual(Buffer.from(incomingHex), Buffer.from(storedHex));
+}
+
+/** Public probe. Returns only whether first Super Admin registration is open. */
+export async function getInitialSuperAdminAvailability(): Promise<{ open: boolean }> {
+  const open = !(await superAdminExists());
+  return { open };
 }
 
 /** Body-only preview. Never reports whether a Super Admin account exists. */
@@ -85,26 +107,7 @@ async function releaseReservation(reserveId: string) {
   );
 }
 
-export async function completeInitialSuperAdminSetup(
-  input: {
-    token: string;
-    fullName: string;
-    email: string;
-    password: string;
-  },
-  meta?: { ip?: string; userAgent?: string },
-) {
-  if (await superAdminExists()) {
-    throw new ApiError(410, 'This setup link is invalid, expired, or has already been used.');
-  }
-
-  const email = input.email.toLowerCase().trim();
-  const emailTaken = await User.findOne({ email });
-  if (emailTaken) {
-    throw new ApiError(409, 'An account with this email already exists');
-  }
-
-  const tokenHash = hashToken(input.token.trim());
+async function reserveTokenSetupSlot(tokenHash: string): Promise<string> {
   const reserveId = crypto.randomBytes(16).toString('hex');
   const stale = new Date(Date.now() - RESERVE_MS);
   const reserved = await InitialSuperAdminSetup.findOneAndUpdate(
@@ -118,20 +121,59 @@ export async function completeInitialSuperAdminSetup(
     { $set: { reservedAt: new Date(), reserveId } },
     { new: true },
   );
-
   if (!reserved) {
-    throw new ApiError(400, 'This setup link is invalid, expired, or has already been used.');
+    throw new ApiError(400, SETUP_CLOSED);
   }
+  return reserveId;
+}
 
+/** First-wins public claim: unique `purpose` document is the mutex (no unique index on role). */
+async function reservePublicSetupSlot(): Promise<string> {
+  const reserveId = crypto.randomBytes(16).toString('hex');
+  const stale = new Date(Date.now() - RESERVE_MS);
+  try {
+    const reserved = await InitialSuperAdminSetup.findOneAndUpdate(
+      {
+        purpose: INITIAL_SETUP_PURPOSE,
+        usedAt: { $exists: false },
+        $or: [{ reservedAt: { $exists: false } }, { reservedAt: { $lte: stale } }],
+      },
+      {
+        $set: { reservedAt: new Date(), reserveId },
+        $setOnInsert: {
+          purpose: INITIAL_SETUP_PURPOSE,
+          tokenHash: hashToken(crypto.randomBytes(32).toString('base64url')),
+          expiresAt: new Date(Date.now() + initialSetupTtlHours() * 60 * 60 * 1000),
+        },
+      },
+      { upsert: true, new: true },
+    );
+    if (!reserved) {
+      throw new ApiError(400, SETUP_CLOSED);
+    }
+    return reserveId;
+  } catch (error) {
+    if (mongoErrorCode(error) === 11000) {
+      throw new ApiError(400, SETUP_CLOSED);
+    }
+    throw error;
+  }
+}
+
+async function createFirstSuperAdmin(
+  reserveId: string,
+  input: { fullName: string; email: string; password: string },
+  meta?: { ip?: string; userAgent?: string },
+) {
   if (await superAdminExists()) {
     await releaseReservation(reserveId);
-    throw new ApiError(410, 'This setup link is invalid, expired, or has already been used.');
+    throw new ApiError(410, SETUP_CLOSED);
   }
 
   try {
     const user = await User.create({
       fullName: input.fullName.trim(),
-      email,
+      email: input.email,
       passwordHash: await hashPassword(input.password),
       role: 'super_admin',
       status: 'active',
@@ -150,7 +192,7 @@ export async function completeInitialSuperAdminSetup(
 
     if (!consumed) {
       await User.deleteOne({ _id: user._id, role: 'super_admin' });
-      throw new ApiError(400, 'This setup link is invalid, expired, or has already been used.');
+      throw new ApiError(400, SETUP_CLOSED);
     }
 
     await writeAuditLog({
@@ -160,7 +202,7 @@ export async function completeInitialSuperAdminSetup(
       success: true,
       ip: meta?.ip,
       userAgent: meta?.userAgent,
-      metadata: { email },
+      metadata: { email: input.email },
     });
 
     return {
@@ -172,10 +214,31 @@ export async function completeInitialSuperAdminSetup(
   } catch (error) {
     await releaseReservation(reserveId);
     if (error instanceof ApiError) throw error;
-    const code = typeof error === 'object' && error && 'code' in error ? error.code : undefined;
-    if (code === 11000) {
+    if (mongoErrorCode(error) === 11000) {
       throw new ApiError(409, 'An account with this email already exists');
     }
     throw error;
   }
+}
+
+export async function completeInitialSuperAdminSetup(
+  input: InitialSuperAdminSetupInput,
+  meta?: { ip?: string; userAgent?: string },
+) {
+  if (await superAdminExists()) {
+    throw new ApiError(410, SETUP_CLOSED);
+  }
+
+  const email = input.email.toLowerCase().trim();
+  const emailTaken = await User.findOne({ email }).select('_id');
+  if (emailTaken) {
+    throw new ApiError(409, 'An account with this email already exists');
+  }
+
+  const rawToken = input.token?.trim();
+  const reserveId = rawToken
+    ? await reserveTokenSetupSlot(hashToken(rawToken))
+    : await reservePublicSetupSlot();
+
+  return createFirstSuperAdmin(reserveId, { fullName: input.fullName, email, password: input.password }, meta);
 }

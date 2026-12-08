@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { Shield } from 'lucide-react';
 import { InstitutionalLogo } from '@/components/branding/InstitutionalLogo';
@@ -8,6 +8,8 @@ import { APP_NAME } from '@/utils/constants';
 
 const GENERIC_LINK_ERROR =
   'This setup link is invalid, expired, or no longer needed. If you already have an account, sign in.';
+const GENERIC_CLOSED_ERROR =
+  'First Super Admin registration is closed. If you already have an account, sign in.';
 
 function readTokenFromFragment(): string {
   if (typeof window === 'undefined') return '';
@@ -20,35 +22,50 @@ function readTokenFromFragment(): string {
 }
 
 export function InitialSetupPage() {
+  const navigate = useNavigate();
   const [token] = useState(readTokenFromFragment);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [tokenValid, setTokenValid] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   useEffect(() => {
-    if (!token) {
-      setError('This page requires a private setup link from your developer.');
+    if (token) {
+      void api
+        .post('/auth/initial-super-admin/preview', { token })
+        .then((res) => {
+          if (res.data?.data?.validToken === true) {
+            setFormOpen(true);
+            setError(null);
+            return;
+          }
+          setFormOpen(false);
+          setError(GENERIC_LINK_ERROR);
+        })
+        .catch(() => {
+          setFormOpen(false);
+          setError(GENERIC_LINK_ERROR);
+        });
       return;
     }
+
     void api
-      .post('/auth/initial-super-admin/preview', { token })
+      .get('/auth/initial-super-admin/availability')
       .then((res) => {
-        if (res.data?.data?.validToken === true) {
-          setTokenValid(true);
+        if (res.data?.data?.open === true) {
+          setFormOpen(true);
           setError(null);
           return;
         }
-        setTokenValid(false);
-        setError(GENERIC_LINK_ERROR);
+        setFormOpen(false);
+        setError(GENERIC_CLOSED_ERROR);
       })
       .catch(() => {
-        setTokenValid(false);
-        setError(GENERIC_LINK_ERROR);
+        setFormOpen(false);
+        setError(GENERIC_CLOSED_ERROR);
       });
   }, [token]);
 
@@ -61,14 +78,21 @@ export function InitialSetupPage() {
     }
     setLoading(true);
     try {
-      await api.post('/auth/initial-super-admin', {
-        token,
+      const payload: {
+        fullName: string;
+        email: string;
+        password: string;
+        passwordConfirm: string;
+        token?: string;
+      } = {
         fullName: fullName.trim(),
         email: email.trim(),
         password,
         passwordConfirm,
-      });
-      setDone(true);
+      };
+      if (token) payload.token = token;
+      await api.post('/auth/initial-super-admin', payload);
+      navigate('/auth/login', { replace: true, state: { registered: true } });
     } catch (err) {
       const status = isAxiosError(err) ? err.response?.status : undefined;
       if (status === 409) {
@@ -77,8 +101,11 @@ export function InitialSetupPage() {
             ? (err.response?.data?.message as string) || 'That email is already registered'
             : 'That email is already registered',
         );
+      } else if (status === 410) {
+        setFormOpen(false);
+        setError(GENERIC_CLOSED_ERROR);
       } else {
-        setError(GENERIC_LINK_ERROR);
+        setError(token ? GENERIC_LINK_ERROR : GENERIC_CLOSED_ERROR);
       }
     } finally {
       setLoading(false);
@@ -95,86 +122,73 @@ export function InitialSetupPage() {
         <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#0B1F4A]/15 bg-[#F4F7FB] px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#0B1F4A]">
           <Shield size={12} /> First Super Admin
         </div>
-        <h1 className="text-2xl font-bold text-navy">Create your administrator account</h1>
+        <h1 className="text-2xl font-bold text-navy">Create First Super Admin Account</h1>
         <p className="mt-2 text-sm text-navy/60">
-          {APP_NAME}. Use your own email and a password only you know. This link works once.
+          {APP_NAME}. Enter your own full name, email, and a password only you know. The first successful
+          registration becomes the Super Admin. This option closes after that.
         </p>
 
-        {done ? (
-          <div className="mt-6 space-y-3">
-            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              Your Super Admin account is ready. Sign in with the email and password you just created.
-            </p>
-            <Link
-              to="/auth/login"
-              className="inline-flex w-full justify-center rounded-xl bg-[#0B1F4A] px-4 py-3 text-sm font-semibold text-white"
-            >
-              Continue to sign in
-            </Link>
-          </div>
-        ) : (
-          <form className="mt-7 space-y-4" onSubmit={(event) => void onSubmit(event)}>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-              Full name
-              <input
-                className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-                disabled={!tokenValid}
-              />
-            </label>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-              Your email
-              <input
-                className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={!tokenValid}
-                autoComplete="username"
-                placeholder="Your email address"
-              />
-            </label>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-              Password
-              <input
-                className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
-                type="password"
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={!tokenValid}
-                autoComplete="new-password"
-              />
-            </label>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
-              Confirm password
-              <input
-                className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
-                type="password"
-                minLength={8}
-                value={passwordConfirm}
-                onChange={(e) => setPasswordConfirm(e.target.value)}
-                required
-                disabled={!tokenValid}
-                autoComplete="new-password"
-              />
-            </label>
-            {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={loading || !tokenValid}
-              className="w-full rounded-xl bg-gradient-to-r from-[#0B1F4A] to-[#1565C0] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {loading ? 'Creating account…' : 'Create Super Admin account'}
-            </button>
-          </form>
-        )}
+        <form className="mt-7 space-y-4" onSubmit={(event) => void onSubmit(event)}>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Full name
+            <input
+              className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+              disabled={!formOpen}
+            />
+          </label>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Gmail / email address
+            <input
+              className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              disabled={!formOpen}
+              autoComplete="username"
+              placeholder="Your email address"
+            />
+          </label>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Create password
+            <input
+              className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
+              type="password"
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              disabled={!formOpen}
+              autoComplete="new-password"
+            />
+          </label>
+          <label className="block text-xs font-semibold uppercase tracking-wide text-navy/50">
+            Confirm password
+            <input
+              className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm"
+              type="password"
+              minLength={8}
+              value={passwordConfirm}
+              onChange={(e) => setPasswordConfirm(e.target.value)}
+              required
+              disabled={!formOpen}
+              autoComplete="new-password"
+            />
+          </label>
+          {error ? (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          ) : null}
+          <button
+            type="submit"
+            disabled={loading || !formOpen}
+            className="w-full rounded-xl bg-gradient-to-r from-[#0B1F4A] to-[#1565C0] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {loading ? 'Creating account…' : 'Create Super Admin Account'}
+          </button>
+        </form>
 
         <p className="mt-6 text-center text-sm text-navy/55">
           Already set up?{' '}

@@ -12,6 +12,7 @@ import {
 } from '../../services/auth/authService';
 import {
   completeInitialSuperAdminSetup,
+  getInitialSuperAdminAvailability,
   previewInitialSetupToken,
 } from '../../services/auth/initialSuperAdminSetup';
 import {
@@ -115,6 +116,16 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     data: {
       ...(result.resetToken ? { resetToken: result.resetToken } : {}),
     },
+  });
+});
+
+export const initialSuperAdminAvailability = asyncHandler(async (_req, res) => {
+  const status = await getInitialSuperAdminAvailability();
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({
+    success: true,
+    message: 'Initial Super Admin registration status',
+    data: { open: status.open },
   });
 });
 

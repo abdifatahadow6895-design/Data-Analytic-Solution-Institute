@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
+  completeInitialSuperAdmin,
   forgotPassword,
+  previewInitialSuperAdmin,
   login,
   logout,
   me,
@@ -13,6 +15,7 @@ import { authenticate } from '../../middleware/auth';
 import { rejectRoleAssignment } from '../../middleware/rejectRoleAssignment';
 import {
   forgotPasswordRateLimit,
+  initialSuperAdminSetupRateLimit,
   loginRateLimit,
   registerRateLimit,
 } from '../../middleware/rateLimit';
@@ -22,6 +25,8 @@ import {
   loginSchema,
   registerStudentSchema,
   registerTeacherSchema,
+  initialSuperAdminPreviewSchema,
+  initialSuperAdminSetupSchema,
   resetPasswordSchema,
 } from '../../validators/auth/authValidators';
 
@@ -52,5 +57,18 @@ router.post(
   forgotPassword,
 );
 router.post('/reset-password', validateBody(resetPasswordSchema), resetPassword);
+router.post(
+  '/initial-super-admin/preview',
+  initialSuperAdminSetupRateLimit,
+  validateBody(initialSuperAdminPreviewSchema),
+  previewInitialSuperAdmin,
+);
+router.post(
+  '/initial-super-admin',
+  initialSuperAdminSetupRateLimit,
+  rejectRoleAssignment,
+  validateBody(initialSuperAdminSetupSchema),
+  completeInitialSuperAdmin,
+);
 
 export default router;

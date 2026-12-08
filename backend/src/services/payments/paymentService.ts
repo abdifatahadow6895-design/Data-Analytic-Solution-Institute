@@ -617,9 +617,8 @@ export async function listStudentSubscriptions(studentId: string) {
 }
 
 export async function getStudentBillingDashboard(studentId: string) {
-  const { officialCatalogueFilter } = await import('../courses/courseService');
   const [courses, subscriptions, payments] = await Promise.all([
-    Course.find({ status: 'published', ...officialCatalogueFilter() }).sort({ title: 1 }).lean(),
+    Course.find({ status: 'published' }).sort({ title: 1 }).lean(),
     listStudentSubscriptions(studentId),
     listStudentPayments(studentId),
   ]);

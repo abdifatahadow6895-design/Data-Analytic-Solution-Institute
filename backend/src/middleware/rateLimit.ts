@@ -82,3 +82,10 @@ export const submitReferenceRateLimit = rateLimit({
   max: 20,
   keyPrefix: 'payments-reference',
 });
+
+/** Initial Super Admin setup: 8 attempts / 15 minutes per IP */
+export const initialSuperAdminSetupRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  keyPrefix: 'auth-initial-super-admin',
+});

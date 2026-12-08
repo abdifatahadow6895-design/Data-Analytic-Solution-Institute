@@ -11,6 +11,10 @@ import {
   resetPasswordWithToken,
 } from '../../services/auth/authService';
 import {
+  completeInitialSuperAdminSetup,
+  previewInitialSetupToken,
+} from '../../services/auth/initialSuperAdminSetup';
+import {
   clearRefreshTokenCookie,
   REFRESH_COOKIE_NAME,
   setRefreshTokenCookie,
@@ -111,6 +115,24 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     data: {
       ...(result.resetToken ? { resetToken: result.resetToken } : {}),
     },
+  });
+});
+
+export const previewInitialSuperAdmin = asyncHandler(async (req, res) => {
+  const status = await previewInitialSetupToken(String(req.body.token ?? ''));
+  res.status(200).json({
+    success: true,
+    message: 'Setup link checked',
+    data: status,
+  });
+});
+
+export const completeInitialSuperAdmin = asyncHandler(async (req, res) => {
+  const administrator = await completeInitialSuperAdminSetup(req.body, requestMeta(req));
+  res.status(201).json({
+    success: true,
+    message: 'Super Admin account created. You can now sign in with your email and password.',
+    data: { administrator },
   });
 });
 

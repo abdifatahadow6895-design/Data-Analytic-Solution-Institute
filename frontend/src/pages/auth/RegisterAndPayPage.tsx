@@ -38,18 +38,46 @@ export function RegisterAndPayPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [registrationNotice, setRegistrationNotice] = useState<string | null>(null);
 
+  const [catalogueStatus, setCatalogueStatus] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading');
+
   useEffect(() => {
     void (async () => {
-      const coursesResult = await fetchPublishedCourses().catch(() => null);
+      let coursesResult: CourseDto[] | null = null;
+      try {
+        coursesResult = await fetchPublishedCourses();
+      } catch (err) {
+        const status = isAxiosError(err) ? err.response?.status : undefined;
+        const apiMessage = isAxiosError(err)
+          ? (err.response?.data?.message as string | undefined)
+          : undefined;
+        const network = isAxiosError(err) && !err.response;
+        setCatalogueStatus('error');
+        setCourses([]);
+        setError(
+          network
+            ? 'Could not reach the course API. Check the site connection and try again.'
+            : apiMessage ||
+              (status
+                ? `The course API returned HTTP ${status}. Courses could not be loaded.`
+                : 'The course API failed. Courses could not be loaded.'),
+        );
+      }
+
+      if (coursesResult) {
+        setCourses(coursesResult);
+        if (coursesResult.length === 0) {
+          setCatalogueStatus('empty');
+          setError(
+            'The course API responded, but no published courses are available yet. The institution needs to publish the official catalogue.',
+          );
+        } else {
+          setCatalogueStatus('ready');
+          setError(null);
+        }
+      }
+
       const statusResult = await api.get('/payments/mpesa/status').catch(() => null);
       const siteResult = await api.get('/site/status').catch(() => null);
-
-      if (!coursesResult || coursesResult.length === 0) {
-        setError('Unable to load courses. Please refresh.');
-      } else {
-        setCourses(coursesResult);
-        setError(null);
-      }
 
       const statusData = statusResult?.data?.data as
         | { manualRecipient?: string | null; recipientConfigured?: boolean; packagePriceKes?: number }
@@ -244,14 +272,17 @@ export function RegisterAndPayPage() {
                   Select course(s)
                 </legend>
                 <ul className="mt-2 space-y-2">
+                  {catalogueStatus === 'loading' ? (
+                    <li className="text-sm text-[#0B1F4A]/55">Loading courses…</li>
+                  ) : null}
                   {courses.map((c) => (
                     <li key={c.id}>
-                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-transparent bg-white px-3 py-2.5 hover:border-[#1565C0]/25">
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#0B1F4A]/10 bg-white px-3 py-2.5 hover:border-[#1565C0]/25">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(c.id)}
                           onChange={() => toggleCourse(c.id)}
-                          className="mt-1 h-4 w-4 accent-[#1565C0]"
+                          className="mt-1 h-5 w-5 shrink-0 rounded border-[#0B1F4A]/40 accent-[#1565C0]"
                         />
                         <span className="flex-1">
                           <span className="block text-sm font-semibold text-[#0B1F4A]">{c.title}</span>
@@ -313,7 +344,12 @@ export function RegisterAndPayPage() {
 
               <button
                 type="submit"
-                disabled={loading || selectedIds.length === 0 || Boolean(registrationNotice)}
+                disabled={
+                  loading ||
+                  selectedIds.length === 0 ||
+                  Boolean(registrationNotice) ||
+                  catalogueStatus !== 'ready'
+                }
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F4A] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
               >
                 <CreditCard size={16} />

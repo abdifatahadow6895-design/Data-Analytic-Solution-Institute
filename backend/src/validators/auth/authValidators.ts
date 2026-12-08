@@ -96,6 +96,26 @@ export const resetPasswordSchema = z
   })
   .strict();
 
+export const initialSuperAdminPreviewSchema = z
+  .object({
+    token: z.string().trim().min(16).max(200),
+  })
+  .strict();
+
+export const initialSuperAdminSetupSchema = z
+  .object({
+    token: z.string().trim().min(16).max(200),
+    fullName: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254),
+    password: passwordSchema,
+    passwordConfirm: z.string().min(8),
+  })
+  .strict()
+  .refine((value) => value.passwordConfirm === value.password, {
+    message: 'Password confirmation does not match',
+    path: ['passwordConfirm'],
+  });
+
 export type RegisterStudentInput = z.infer<typeof registerStudentSchema>;
 export type RegisterTeacherInput = z.infer<typeof registerTeacherSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

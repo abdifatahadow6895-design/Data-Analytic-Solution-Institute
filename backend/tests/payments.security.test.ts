@@ -111,6 +111,49 @@ describe('Course payments and subscription access', () => {
     expect(await Lesson.countDocuments()).toBe(0);
   });
 
+  it('lists any published course on the public catalogue, including non-official slugs', async () => {
+    await Course.create({
+      title: 'Tableau for practitioners',
+      slug: 'tableau-practitioners-live',
+      description: 'Dashboards',
+      contentOverview: 'Tableau',
+      duration: 'Monthly',
+      level: 'Intermediate',
+      learningOutcomes: ['Visualise'],
+      topics: ['Tableau'],
+      pricingModel: 'one_time',
+      monthlyPriceKes: 0,
+      oneTimePriceKes: 0,
+      isOfficialCatalogue: false,
+      currency: 'KES',
+      status: 'published',
+    });
+    const draft = await Course.create({
+      title: 'Hidden draft',
+      slug: 'hidden-draft',
+      description: 'Draft',
+      contentOverview: 'Draft',
+      duration: 'Monthly',
+      level: 'Beginner',
+      learningOutcomes: ['Hide'],
+      topics: ['None'],
+      pricingModel: 'monthly',
+      monthlyPriceKes: 0,
+      oneTimePriceKes: 0,
+      isOfficialCatalogue: false,
+      currency: 'KES',
+      status: 'draft',
+    });
+    const res = await request(app).get('/api/courses');
+    expect(res.status).toBe(200);
+    const slugs = (res.body.data.courses as Array<{ slug: string; packagePriceKes: number }>).map(
+      (row) => row.slug,
+    );
+    expect(slugs).toContain('tableau-practitioners-live');
+    expect(slugs).not.toContain(draft.slug);
+    expect(res.body.data.courses[0].packagePriceKes).toBe(5000);
+  });
+
   it('lists official catalogue slugs even when isOfficialCatalogue is unset', async () => {
     await Course.create({
       title: 'Advanced Excel',

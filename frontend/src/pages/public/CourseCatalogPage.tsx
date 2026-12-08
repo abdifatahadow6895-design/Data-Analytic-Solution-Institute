@@ -29,19 +29,29 @@ export function CourseCatalogPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const [courses, status] = await Promise.all([
-          fetchPublishedCourses(),
-          api.get('/payments/mpesa/status'),
-        ]);
-        setCourses(courses);
-        const amount = status.data?.data?.packagePriceKes as number | undefined;
-        setPackageLabel(amount && amount >= 1 ? `${formatKes(amount)} / month package` : 'Monthly package price not available');
+        const listed = await fetchPublishedCourses();
+        setCourses(listed);
+        if (listed.length === 0) {
+          setError('The course API responded, but no published courses are available yet.');
+        }
       } catch (err) {
         setError(
           isAxiosError(err)
-            ? (err.response?.data?.message as string) || 'Failed to load courses'
-            : 'Failed to load courses',
+            ? (err.response?.data?.message as string) ||
+              (err.response?.status
+                ? `The course API returned HTTP ${err.response.status}`
+                : 'Could not reach the course API')
+            : 'Could not reach the course API',
         );
+      }
+      try {
+        const status = await api.get('/payments/mpesa/status');
+        const amount = status.data?.data?.packagePriceKes as number | undefined;
+        setPackageLabel(
+          amount && amount >= 1 ? `${formatKes(amount)} / month package` : 'KES 5,000 / month package',
+        );
+      } catch {
+        setPackageLabel('KES 5,000 / month package');
       } finally {
         setLoading(false);
       }

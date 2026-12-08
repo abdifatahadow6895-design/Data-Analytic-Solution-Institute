@@ -65,12 +65,7 @@ export function officialCatalogueFilter() {
 export async function listPublishedCourses() {
   const packagePriceKes = await getMonthlyPackagePriceKes();
   const [courses, catalogue] = await Promise.all([
-    Course.find({
-      status: 'published',
-      ...officialCatalogueFilter(),
-    })
-      .sort({ title: 1 })
-      .lean(),
+    Course.find({ status: 'published' }).sort({ title: 1 }).lean(),
     reportOfficialCatalogueGaps(),
   ]);
   return {

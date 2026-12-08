@@ -87,7 +87,7 @@ export function LoginPage() {
             <input
               className="mt-1.5 w-full rounded-xl border border-navy/12 bg-light-grey px-3.5 py-2.5 text-sm outline-none transition focus:border-violet focus:ring-2 focus:ring-violet/20"
               type="email"
-              placeholder="superadmin@dasi.ac.ke"
+              placeholder="Your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required

@@ -3,6 +3,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+import { InitialSetupPage } from '@/pages/auth/InitialSetupPage';
 
 import { SuperAdminLayout } from '@/pages/super-admin/SuperAdminLayout';
 import { SuperAdminDashboardPage } from '@/pages/super-admin/SuperAdminDashboardPage';
@@ -30,6 +31,7 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Navigate to="/auth/login" replace />} />
         <Route path="/auth/login" element={<LoginPage />} />
+        <Route path="/auth/setup" element={<InitialSetupPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
 
         <Route

@@ -11,6 +11,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "setup:initial-super-admin": "tsx src/scripts/issueInitialSuperAdminSetup.ts",
     "catalogue:report": "tsx src/scripts/officialCatalogue.ts",
     "catalogue:seed-missing": "tsx src/scripts/officialCatalogue.ts --apply",
     "bootstrap:super-admin": "tsx src/scripts/bootstrapSuperAdmin.ts",

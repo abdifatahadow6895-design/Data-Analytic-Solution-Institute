@@ -64,11 +64,30 @@ export function PaymentsPage() {
   }, [rows, query, status]);
 
   async function onVerify(payment: AdminPaymentDto) {
+    const reference = window.prompt(
+      'Re-enter the M-Pesa transaction reference from the statement (required):',
+      payment.transactionReference ?? '',
+    );
+    if (!reference || reference.trim().length < 5) return;
+    const amountRaw = window.prompt(
+      `Confirm the amount in KSh to grant access (expected ${payment.amount}):`,
+      String(payment.amount),
+    );
+    const amountKes = Number(amountRaw);
+    if (!Number.isInteger(amountKes) || amountKes < 1) return;
+    const grant = window.confirm(
+      `Verify payment ${payment.id.slice(-8)} for ${payment.student?.email ?? 'this student'} and grant course access? This cannot be undone from this screen.`,
+    );
+    if (!grant) return;
     setError(null);
     setNotice(null);
     setBusyId(payment.id);
     try {
-      await verifyAdminPayment(payment.id, 'Verified against M-Pesa statement');
+      await verifyAdminPayment(payment.id, {
+        note: 'Verified against M-Pesa statement',
+        transactionReference: reference.trim(),
+        amountKes,
+      });
       setNotice(`Payment ${payment.id.slice(-8)} verified — subscription activated.`);
       await load();
     } catch (err) {

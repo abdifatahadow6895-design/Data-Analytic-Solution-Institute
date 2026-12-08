@@ -58,6 +58,14 @@ export const adminVerifyPaymentSchema = z
   .object({
     note: z.string().trim().max(500).optional(),
     confirm: z.literal(true),
+    confirmAccessGrant: z.literal(true),
+    transactionReference: z
+      .string()
+      .trim()
+      .min(5)
+      .max(64)
+      .regex(/^[A-Za-z0-9_-]+$/, 'Re-enter the M-Pesa transaction reference from the statement'),
+    amountKes: z.number().int().positive().max(1_000_000),
   })
   .strict();
 

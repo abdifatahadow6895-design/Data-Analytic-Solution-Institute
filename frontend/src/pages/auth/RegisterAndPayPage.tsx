@@ -12,6 +12,7 @@ import {
   formatKes,
   type CourseDto,
 } from '@/services/billing';
+import { CourseMultiSelect } from '@/components/forms/CourseMultiSelect';
 
 type Step = 'details' | 'reference' | 'done';
 
@@ -19,7 +20,7 @@ const OFFICIAL_PACKAGE_KES = 5000;
 const OFFICIAL_RECIPIENT = '+254715238217';
 
 export function RegisterAndPayPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, login } = useAuth();
   const [courses, setCourses] = useState<CourseDto[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [step, setStep] = useState<Step>('details');
@@ -109,7 +110,7 @@ export function RegisterAndPayPage() {
 
   const totalKes = selectedIds.length > 0 ? packagePriceKes : 0;
 
-  if (isAuthenticated) {
+  if (isAuthenticated && step === 'details') {
     return <Navigate to="/student" replace />;
   }
 
@@ -147,6 +148,7 @@ export function RegisterAndPayPage() {
       setPaymentId(res.data.data.payment.id);
       setMessage(res.data.data.nextStep);
       setStep('reference');
+      await login(email.trim(), password);
     } catch (err) {
       setError(
         isAxiosError(err)
@@ -166,8 +168,6 @@ export function RegisterAndPayPage() {
       const res = await api.post('/payments/submit-reference', {
         paymentId,
         transactionReference: transactionReference.trim(),
-        email: email.trim(),
-        phoneNumber: phoneNumber.trim(),
       });
       setMessage(res.data.message);
       setStep('done');
@@ -267,39 +267,14 @@ export function RegisterAndPayPage() {
                 />
               </label>
 
-              <fieldset className="rounded-2xl border border-[#0B1F4A]/12 bg-[#F4F7FB]/60 p-4">
-                <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
-                  Select course(s)
-                </legend>
-                <ul className="mt-2 space-y-2">
-                  {catalogueStatus === 'loading' ? (
-                    <li className="text-sm text-[#0B1F4A]/55">Loading courses…</li>
-                  ) : null}
-                  {courses.map((c) => (
-                    <li key={c.id}>
-                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#0B1F4A]/10 bg-white px-3 py-2.5 hover:border-[#1565C0]/25">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(c.id)}
-                          onChange={() => toggleCourse(c.id)}
-                          className="mt-1 h-5 w-5 shrink-0 rounded border-[#0B1F4A]/40 accent-[#1565C0]"
-                        />
-                        <span className="flex-1">
-                          <span className="block text-sm font-semibold text-[#0B1F4A]">{c.title}</span>
-                          <span className="block text-xs text-[#0B1F4A]/55">
-                            {c.level} · {c.duration || 'Monthly access'}
-                          </span>
-                          {c.description ? (
-                            <span className="mt-1 block text-xs leading-relaxed text-[#0B1F4A]/60">
-                              {c.description}
-                            </span>
-                          ) : null}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+              <CourseMultiSelect
+                courses={courses}
+                selectedIds={selectedIds}
+                onToggle={toggleCourse}
+                onRemove={toggleCourse}
+                status={catalogueStatus}
+                error={error}
+              />
 
               <label className="block text-xs font-semibold uppercase tracking-wide text-[#0B1F4A]/55">
                 Payment method

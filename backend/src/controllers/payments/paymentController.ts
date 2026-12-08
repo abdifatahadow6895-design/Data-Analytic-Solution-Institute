@@ -81,18 +81,15 @@ export const registerAndPayHandler = asyncHandler(async (req, res: Response) => 
   });
 });
 
-export const submitTransactionReferenceHandler = asyncHandler(async (req, res: Response) => {
+export const submitTransactionReferenceHandler = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const user = requireUser(req);
   const result = await submitTransactionReference(
     {
       paymentId: req.body.paymentId,
       transactionReference: req.body.transactionReference,
-      email: req.body.email,
-      phoneNumber: req.body.phoneNumber,
     },
-    {
-      ip: req.ip,
-      userAgent: req.get('user-agent') ?? undefined,
-    },
+    user.id,
+    meta(req),
   );
   res.status(200).json({
     success: true,
@@ -188,6 +185,9 @@ export const adminVerifyPayment = asyncHandler(async (req: AuthRequest, res: Res
   const result = await adminVerifyManualPayment(paramId(req.params.id), user.id, {
     ...meta(req),
     note: req.body?.note,
+    confirmAccessGrant: req.body?.confirmAccessGrant === true,
+    transactionReference: req.body?.transactionReference,
+    amountKes: req.body?.amountKes,
   });
   res.status(200).json({
     success: true,

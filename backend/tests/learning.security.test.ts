@@ -8,6 +8,7 @@ import path from 'node:path';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { createApp } from '../src/app';
 import { accessTokenFor, createUser } from './helpers';
+import { Assignment } from '../src/models/Assignment';
 import { Course } from '../src/models/Course';
 import { Enrollment } from '../src/models/Enrollment';
 import { Lesson } from '../src/models/Lesson';
@@ -252,5 +253,53 @@ describe('Learning materials, assessments and notices', () => {
       .set('Authorization', `Bearer ${accessTokenFor(student._id.toString(), 'student')}`)
       .send({ monthlyPriceKes: 1 });
     expect(price.status).toBe(403);
+  });
+
+  it('does not let a teacher list unpublished assignments from courses they cannot manage', async () => {
+    const { admin, teacher, course } = await seedAccess();
+    const stranger = await createUser({
+      email: 'teacher-stranger@dasi.test',
+      password: 'Password123!',
+      role: 'teacher',
+    });
+    const secretCourse = await Course.create({
+      title: 'Hidden SPSS',
+      slug: `hidden-spss-${Date.now()}`,
+      description: 'Secret',
+      monthlyPriceKes: 4000,
+      pricingModel: 'monthly',
+      status: 'draft',
+    });
+    await Assignment.create({
+      course: secretCourse._id,
+      title: 'Unpublished exam',
+      description: 'Answer key: B',
+      deadline: new Date(Date.now() + 86400000),
+      maxMarks: 10,
+      isPublished: false,
+      createdBy: admin._id,
+    });
+
+    const unscoped = await request(app)
+      .get('/api/learning/assignments')
+      .set('Authorization', `Bearer ${accessTokenFor(stranger._id.toString(), 'teacher')}`);
+    expect(unscoped.status).toBe(400);
+    expect(JSON.stringify(unscoped.body)).not.toMatch(/Answer key/);
+
+    const otherCourse = await request(app)
+      .get(`/api/learning/assignments?courseId=${secretCourse._id.toString()}`)
+      .set('Authorization', `Bearer ${accessTokenFor(stranger._id.toString(), 'teacher')}`);
+    expect(otherCourse.status).toBe(403);
+    expect(JSON.stringify(otherCourse.body)).not.toMatch(/Answer key/);
+
+    const assigned = await request(app)
+      .get(`/api/learning/assignments?courseId=${course._id.toString()}`)
+      .set('Authorization', `Bearer ${accessTokenFor(teacher._id.toString(), 'teacher')}`);
+    expect(assigned.status).toBe(200);
+    expect(
+      (assigned.body.data.assignments as Array<{ courseId: string }>).every(
+        (row) => row.courseId === course._id.toString(),
+      ),
+    ).toBe(true);
   });
 });

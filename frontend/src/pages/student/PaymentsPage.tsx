@@ -118,7 +118,6 @@ export function PaymentsPage() {
       const res = await submitPaymentReference({
         paymentId: pendingPayment.id,
         transactionReference: transactionReference.trim(),
-        phoneNumber: phone.trim(),
       });
       setMessage(res.message);
       setManualStep(false);

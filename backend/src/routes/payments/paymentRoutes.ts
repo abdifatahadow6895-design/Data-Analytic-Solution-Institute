@@ -34,7 +34,6 @@ import {
   updateCoursePricingSchema,
   updatePackageSchema,
 } from '../../validators/payments/paymentValidators';
-import { z } from 'zod';
 
 const router = Router();
 
@@ -50,13 +49,10 @@ router.post(
 );
 router.post(
   '/submit-reference',
+  authenticate,
+  authorize('student'),
   submitReferenceRateLimit,
-  validateBody(
-    submitTransactionReferenceSchema.extend({
-      email: z.string().trim().email(),
-      phoneNumber: z.string().trim().min(10).max(15),
-    }),
-  ),
+  validateBody(submitTransactionReferenceSchema),
   submitTransactionReferenceHandler,
 );
 

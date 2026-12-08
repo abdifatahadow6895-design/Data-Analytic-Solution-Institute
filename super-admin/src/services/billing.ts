@@ -139,8 +139,17 @@ export async function updateAdminCoursePricing(
   return (res.data.data.course ?? res.data.data) as AdminCourseDto;
 }
 
-export async function verifyAdminPayment(paymentId: string, note?: string) {
-  const res = await api.post(`/payments/manage/${paymentId}/verify`, { note, confirm: true });
+export async function verifyAdminPayment(
+  paymentId: string,
+  input: { note?: string; transactionReference: string; amountKes: number },
+) {
+  const res = await api.post(`/payments/manage/${paymentId}/verify`, {
+    note: input.note,
+    confirm: true,
+    confirmAccessGrant: true,
+    transactionReference: input.transactionReference,
+    amountKes: input.amountKes,
+  });
   return res.data.data;
 }
 

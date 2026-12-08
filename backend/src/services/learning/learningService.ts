@@ -267,13 +267,19 @@ export async function createAssignment(
 
 export async function listAssignments(actor: AuthUserContext, courseId?: string) {
   const filter: Record<string, unknown> = {};
-  if (courseId) filter.course = courseId;
   if (actor.role === 'student') {
     if (!courseId) throw new ApiError(400, 'Select a course');
     await assertCourseAccess(actor.id, courseId);
+    filter.course = courseId;
     filter.isPublished = true;
-  } else if (actor.role === 'teacher' && courseId) {
+  } else if (actor.role === 'teacher') {
+    if (!courseId) throw new ApiError(400, 'Select a course');
     await assertCanManageCourse(actor, courseId);
+    filter.course = courseId;
+  } else if (actor.role === 'super_admin') {
+    if (courseId) filter.course = courseId;
+  } else {
+    throw new ApiError(403, 'Forbidden');
   }
   const rows = await Assignment.find(filter).sort({ deadline: 1 });
   return rows.map((row) => ({

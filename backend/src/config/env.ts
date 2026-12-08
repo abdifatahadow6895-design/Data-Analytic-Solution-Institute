@@ -82,7 +82,8 @@ export function trustProxySetting(value: string | undefined): false | number {
   if (!value || value.trim() === '' || value === 'false') return false;
   if (value === 'true') return 1;
   const hops = Number(value);
-  if (Number.isInteger(hops) && hops >= 0 && hops <= 2) return hops;
+  // Cap at 1 hop so extra X-Forwarded-For values cannot skip the limiter.
+  if (Number.isInteger(hops) && hops === 1) return 1;
   return false;
 }
 
@@ -93,6 +94,7 @@ export function securityProblems(input: {
   jwtRefreshSecret: string;
   cookieSecure: boolean;
   corsOrigin: string;
+  trustProxy?: string;
 }): string[] {
   const problems: string[] = [];
   const liveDatabase = !isIsolatedDatabaseUri(input.mongodbUri);
@@ -122,6 +124,11 @@ export function securityProblems(input: {
     ) {
       problems.push('CORS_ORIGIN must list the public student and Super Admin HTTPS origins');
     }
+    if (trustProxySetting(input.trustProxy) !== 1) {
+      problems.push(
+        'TRUST_PROXY must be 1 in production so rate limits use the client IP and extra X-Forwarded-For hops cannot bypass them',
+      );
+    }
   }
   return problems;
 }
@@ -133,6 +140,7 @@ const startupProblems = securityProblems({
   jwtRefreshSecret: data.JWT_REFRESH_SECRET,
   cookieSecure: data.COOKIE_SECURE,
   corsOrigin: data.CORS_ORIGIN,
+  trustProxy: data.TRUST_PROXY,
 });
 
 if (startupProblems.length > 0) {

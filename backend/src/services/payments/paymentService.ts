@@ -949,7 +949,8 @@ export async function registerAndPay(
 }
 
 export async function submitTransactionReference(
-  input: { paymentId: string; transactionReference: string; email: string; phoneNumber: string },
+  input: { paymentId: string; transactionReference: string },
+  studentId: string,
   meta?: { ip?: string; userAgent?: string },
 ) {
   await assertMpesaRecipientConfigured();
@@ -961,14 +962,11 @@ export async function submitTransactionReference(
     throw new ApiError(400, 'Only pending payments can accept a transaction reference');
   }
 
-  const email = input.email.toLowerCase().trim();
-  const phoneNumber = normalizeMpesaPhone(input.phoneNumber);
+  if (payment.student.toString() !== studentId) {
+    throw new ApiError(403, 'You can only submit a transaction reference for your own payment');
+  }
   const student = await User.findById(payment.student);
-  if (
-    !student ||
-    student.email !== email ||
-    (student.phoneNumber && student.phoneNumber !== phoneNumber)
-  ) {
+  if (!student || student.role !== 'student') {
     throw new ApiError(403, 'Payment details do not match this registration');
   }
 
@@ -1022,7 +1020,14 @@ export async function submitTransactionReference(
 export async function adminVerifyManualPayment(
   paymentId: string,
   adminId: string,
-  meta?: { ip?: string; userAgent?: string; note?: string },
+  meta?: {
+    ip?: string;
+    userAgent?: string;
+    note?: string;
+    confirmAccessGrant?: boolean;
+    transactionReference?: string;
+    amountKes?: number;
+  },
 ) {
   const payment = await Payment.findById(paymentId);
   if (!payment) {
@@ -1037,7 +1042,18 @@ export async function adminVerifyManualPayment(
   if (!payment.transactionReference && payment.mode === 'manual') {
     throw new ApiError(400, 'Student must submit an M-Pesa transaction reference before verification');
   }
+  if (meta?.confirmAccessGrant !== true) {
+    throw new ApiError(400, 'Confirm that this verification grants course access');
+  }
+  const typedReference = meta.transactionReference?.trim().toUpperCase();
+  if (!typedReference || typedReference !== (payment.transactionReference ?? '').toUpperCase()) {
+    throw new ApiError(400, 'Transaction reference does not match the submitted M-Pesa code');
+  }
+  if (typeof meta.amountKes !== 'number' || meta.amountKes !== payment.amount) {
+    throw new ApiError(400, 'Amount does not match this payment');
+  }
 
+  const previousStatus = payment.status;
   payment.status = 'success';
   payment.mpesaReceiptNumber = payment.transactionReference || payment.mpesaReceiptNumber;
   payment.verifiedBy = new mongoose.Types.ObjectId(adminId);
@@ -1070,9 +1086,13 @@ export async function adminVerifyManualPayment(
     ip: meta?.ip,
     userAgent: meta?.userAgent,
     metadata: {
+      previousStatus,
+      studentId: payment.student.toString(),
       transactionReference: payment.transactionReference,
+      typedTransactionReference: typedReference,
       note: meta?.note,
       amount: payment.amount,
+      confirmAccessGrant: true,
     },
   });
 

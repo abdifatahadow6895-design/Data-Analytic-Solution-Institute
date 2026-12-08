@@ -136,8 +136,6 @@ export async function fetchCourseLessons(courseId: string) {
 export async function submitPaymentReference(payload: {
   paymentId: string;
   transactionReference: string;
-  phoneNumber?: string;
-  email?: string;
 }) {
   const res = await api.post('/payments/submit-reference', payload);
   return res.data as { success: boolean; message: string };

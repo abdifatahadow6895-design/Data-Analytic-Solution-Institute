@@ -17,6 +17,12 @@ interface RateLimitOptions {
   skipWhenTest?: boolean;
 }
 
+/** Client IP as resolved by Express after trust-proxy. Never parse X-Forwarded-For here. */
+export function clientIp(req: Request): string {
+  const ip = typeof req.ip === 'string' ? req.ip.trim() : '';
+  return ip || 'unknown';
+}
+
 /**
  * Lightweight in-memory rate limiter for auth and public payment endpoints.
  * Sufficient for single-instance deployments; swap for Redis in multi-node production.
@@ -29,7 +35,9 @@ export function rateLimit({ windowMs, max, keyPrefix, skipWhenTest = true }: Rat
     }
 
     const now = Date.now();
-    const key = `${keyPrefix}:${req.ip ?? 'unknown'}`;
+    // Use Express req.ip only. It respects trust proxy hop count. Do not read
+    // X-Forwarded-For here — extra spoofed hops would otherwise split the bucket.
+    const key = `${keyPrefix}:${clientIp(req)}`;
     const current = buckets.get(key);
 
     if (!current || current.resetAt <= now) {
@@ -81,6 +89,20 @@ export const submitReferenceRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   keyPrefix: 'payments-reference',
+});
+
+/** Refresh-token rotation: 30 attempts / 15 minutes per IP */
+export const refreshRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: 'auth-refresh',
+});
+
+/** Password reset completion: 10 attempts / 15 minutes per IP */
+export const resetPasswordRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'auth-reset',
 });
 
 /** Initial Super Admin setup: 8 attempts / 15 minutes per IP */

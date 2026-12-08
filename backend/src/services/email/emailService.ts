@@ -12,11 +12,23 @@ function smtpConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
 }
 
-function brandedHtml(title: string, body: string): string {
+/** Escape user-controlled strings before interpolating them into HTML email. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function brandedHtml(title: string, body: string): string {
+  const safeTitle = escapeHtml(title);
+  const safeBody = escapeHtml(body).replace(/\r\n|\n|\r/g, '<br>');
   return `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#0B1F4A;line-height:1.5">
   <p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#6d28d9">Data Analytic Solution Institute</p>
-  <h1 style="font-size:20px">${title}</h1>
-  <p>${body}</p>
+  <h1 style="font-size:20px">${safeTitle}</h1>
+  <p>${safeBody}</p>
   <p style="font-size:12px;color:#475569">Official contact: ${CONTACT_EMAIL}</p>
   </body></html>`;
 }

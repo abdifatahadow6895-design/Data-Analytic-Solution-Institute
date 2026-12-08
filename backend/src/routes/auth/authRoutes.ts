@@ -17,7 +17,9 @@ import {
   forgotPasswordRateLimit,
   initialSuperAdminSetupRateLimit,
   loginRateLimit,
+  refreshRateLimit,
   registerRateLimit,
+  resetPasswordRateLimit,
 } from '../../middleware/rateLimit';
 import { validateBody } from '../../middleware/validate';
 import {
@@ -47,7 +49,7 @@ router.post(
   registerTeacherAccount,
 );
 router.post('/login', loginRateLimit, validateBody(loginSchema), login);
-router.post('/refresh', refresh);
+router.post('/refresh', refreshRateLimit, refresh);
 router.post('/logout', logout);
 router.get('/me', authenticate, me);
 router.post(
@@ -56,7 +58,12 @@ router.post(
   validateBody(forgotPasswordSchema),
   forgotPassword,
 );
-router.post('/reset-password', validateBody(resetPasswordSchema), resetPassword);
+router.post(
+  '/reset-password',
+  resetPasswordRateLimit,
+  validateBody(resetPasswordSchema),
+  resetPassword,
+);
 router.post(
   '/initial-super-admin/preview',
   initialSuperAdminSetupRateLimit,

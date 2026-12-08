@@ -8,6 +8,7 @@ import path from 'node:path';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { createApp } from '../src/app';
 import { accessTokenFor, createUser } from './helpers';
+import { AuditLog } from '../src/models/AuditLog';
 import { Course } from '../src/models/Course';
 import { Payment } from '../src/models/Payment';
 import { Subscription } from '../src/models/Subscription';
@@ -39,6 +40,29 @@ describe('Course payments and subscription access', () => {
     await disconnectDatabase();
     if (mongo) await mongo.stop();
   });
+
+  async function loginStudent(email: string, password = 'Password123!') {
+    const res = await request(app).post('/api/auth/login').send({ email, password });
+    expect(res.status).toBe(200);
+    return res.body.data.accessToken as string;
+  }
+
+  function submitRef(token: string, paymentId: string, transactionReference: string) {
+    return request(app)
+      .post('/api/payments/submit-reference')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ paymentId, transactionReference });
+  }
+
+  function verifyPayload(transactionReference: string, amountKes = 5000) {
+    return {
+      confirm: true,
+      confirmAccessGrant: true,
+      transactionReference,
+      amountKes,
+      note: 'Seen on M-Pesa',
+    };
+  }
 
   async function seedMonthlyCourse() {
     return Course.create({
@@ -83,6 +107,14 @@ describe('Course payments and subscription access', () => {
     const res = await request(app).get('/api/courses');
     expect(res.status).toBe(200);
     expect(res.body.data.courses.length).toBeGreaterThanOrEqual(1);
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.body.data.courses[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        title: expect.any(String),
+        packagePriceKes: 5000,
+      }),
+    );
   });
 
   it('GET /api/courses performs no database writes', async () => {
@@ -485,19 +517,15 @@ describe('Course payments and subscription access', () => {
       .send({});
     expect(prematureVerify.status).toBe(400);
 
-    const submitRef = await request(app).post('/api/payments/submit-reference').send({
-      paymentId,
-      transactionReference: 'QH7X2TEST01',
-      email: 'manual-pay@dasi.test',
-      phoneNumber: '0715238002',
-    });
-    expect(submitRef.status).toBe(200);
-    expect(submitRef.body.data.payment.status).toBe('pending');
+    const ownerToken = await loginStudent('manual-pay@dasi.test');
+    const submitted = await submitRef(ownerToken, paymentId, 'QH7X2TEST01');
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.data.payment.status).toBe('pending');
 
     const verify = await request(app)
       .post(`/api/payments/manage/${paymentId}/verify`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ note: 'Seen on M-Pesa', confirm: true });
+      .send(verifyPayload('QH7X2TEST01'));
     expect(verify.status).toBe(200);
 
     const studentToken = accessTokenFor(
@@ -539,12 +567,8 @@ describe('Course payments and subscription access', () => {
       paymentMethod: 'mpesa',
     });
     const rejectPaymentId = rejectRegister.body.data.payment.id as string;
-    await request(app).post('/api/payments/submit-reference').send({
-      paymentId: rejectPaymentId,
-      transactionReference: 'REJECTREF01',
-      email: 'reject-pay@dasi.test',
-      phoneNumber: '0715238003',
-    });
+    const rejectStudentToken = await loginStudent('reject-pay@dasi.test');
+    await submitRef(rejectStudentToken, rejectPaymentId, 'REJECTREF01');
     const reject = await request(app)
       .post(`/api/payments/manage/${rejectPaymentId}/reject`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -755,12 +779,7 @@ describe('Course payments and subscription access', () => {
       courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
-    await request(app).post('/api/payments/submit-reference').send({
-      paymentId: first.body.data.payment.id,
-      transactionReference: 'SHAREDREF99',
-      email: 'first-ref@dasi.test',
-      phoneNumber: '0715238091',
-    });
+    await submitRef(await loginStudent('first-ref@dasi.test'), first.body.data.payment.id, 'SHAREDREF99');
     const second = await request(app).post('/api/payments/register-and-pay').send({
       fullName: 'Second Ref',
       email: 'second-ref@dasi.test',
@@ -769,12 +788,11 @@ describe('Course payments and subscription access', () => {
       courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
-    const dup = await request(app).post('/api/payments/submit-reference').send({
-      paymentId: second.body.data.payment.id,
-      transactionReference: 'SHAREDREF99',
-      email: 'second-ref@dasi.test',
-      phoneNumber: '0715238092',
-    });
+    const dup = await submitRef(
+      await loginStudent('second-ref@dasi.test'),
+      second.body.data.payment.id,
+      'SHAREDREF99',
+    );
     expect(dup.status).toBe(409);
   });
 
@@ -1038,15 +1056,11 @@ describe('Course payments and subscription access', () => {
       courseIds: [course._id.toString()],
       paymentMethod: 'mpesa',
     });
-    const payload = (paymentId: string, email: string, phoneNumber: string) => ({
-      paymentId,
-      transactionReference: 'RACEREF100',
-      email,
-      phoneNumber,
-    });
+    const tokenA = await loginStudent('race-one@dasi.test');
+    const tokenB = await loginStudent('race-two@dasi.test');
     const [a, b] = await Promise.all([
-      request(app).post('/api/payments/submit-reference').send(payload(first.body.data.payment.id, 'race-one@dasi.test', '0710000202')),
-      request(app).post('/api/payments/submit-reference').send(payload(second.body.data.payment.id, 'race-two@dasi.test', '0710000203')),
+      submitRef(tokenA, first.body.data.payment.id, 'RACEREF100'),
+      submitRef(tokenB, second.body.data.payment.id, 'RACEREF100'),
     ]);
     const statuses = [a.status, b.status].sort();
     expect(statuses).toEqual([200, 409]);
@@ -1142,6 +1156,82 @@ describe('Course payments and subscription access', () => {
       { ...base, student: studentB._id },
     ]);
     expect(result.insertedCount).toBe(2);
+  });
+
+  it('rejects unauthenticated transaction-reference submit and another student\'s payment', async () => {
+    const course = await seedCourse();
+    const owner = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Owner Ref',
+      email: 'owner-ref@dasi.test',
+      phoneNumber: '0710000301',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const paymentId = owner.body.data.payment.id as string;
+    const anonymous = await request(app).post('/api/payments/submit-reference').send({
+      paymentId,
+      transactionReference: 'ANONREF001',
+    });
+    expect(anonymous.status).toBe(401);
+
+    await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Other Ref',
+      email: 'other-ref@dasi.test',
+      phoneNumber: '0710000302',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const otherToken = await loginStudent('other-ref@dasi.test');
+    const stolen = await submitRef(otherToken, paymentId, 'STEALREF01');
+    expect(stolen.status).toBe(403);
+    const stored = await Payment.findById(paymentId);
+    expect(stored?.transactionReference).toBeUndefined();
+  });
+
+  it('requires matching reference and amount before Super Admin verify and writes an audit log', async () => {
+    const course = await seedCourse();
+    const admin = await createUser({
+      email: 'sa-verify-audit@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const adminToken = accessTokenFor(admin._id.toString(), 'super_admin');
+    const registered = await request(app).post('/api/payments/register-and-pay').send({
+      fullName: 'Audit Verify',
+      email: 'audit-verify@dasi.test',
+      phoneNumber: '0710000303',
+      password: 'Password123!',
+      courseIds: [course._id.toString()],
+      paymentMethod: 'mpesa',
+    });
+    const paymentId = registered.body.data.payment.id as string;
+    await submitRef(await loginStudent('audit-verify@dasi.test'), paymentId, 'AUDITREF01');
+
+    const wrongRef = await request(app)
+      .post(`/api/payments/manage/${paymentId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(verifyPayload('WRONGREF01'));
+    expect(wrongRef.status).toBe(400);
+    expect((await Payment.findById(paymentId))?.status).toBe('pending');
+
+    const wrongAmount = await request(app)
+      .post(`/api/payments/manage/${paymentId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(verifyPayload('AUDITREF01', 1));
+    expect(wrongAmount.status).toBe(400);
+
+    const ok = await request(app)
+      .post(`/api/payments/manage/${paymentId}/verify`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(verifyPayload('AUDITREF01'));
+    expect(ok.status).toBe(200);
+    const log = await AuditLog.findOne({ action: 'payment.manual_verify', resource: `payment:${paymentId}` });
+    expect(log?.success).toBe(true);
+    expect(log?.metadata?.confirmAccessGrant).toBe(true);
+    expect(log?.metadata?.typedTransactionReference).toBe('AUDITREF01');
+    expect(log?.metadata?.previousStatus).toBe('pending');
   });
 });
 

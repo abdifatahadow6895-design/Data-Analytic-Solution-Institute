@@ -96,19 +96,27 @@ async function main() {
     student?: { id: string };
   };
   log(
-    '4–5. Register + 2 courses total 10,000',
+    '4–5. Register + 2 courses still KSh 5,000 monthly package',
     reg.status === 201 &&
-      paymentA.payment?.amount === 10000 &&
+      paymentA.payment?.amount === 5000 &&
       paymentA.payment?.status === 'pending',
     `status=${reg.status}, amount=${paymentA.payment?.amount}, paymentId=${paymentA.payment?.id}`,
   );
 
-  const ref = await json('POST', '/payments/submit-reference', {
-    paymentId: paymentA.payment?.id,
-    transactionReference: TX_REF,
+  const loginStudent = await json('POST', '/auth/login', {
     email: STUDENT_EMAIL,
-    phoneNumber: STUDENT_PHONE,
+    password: STUDENT_PASSWORD,
   });
+  const studentToken = (loginStudent.body.data as { accessToken?: string })?.accessToken;
+  const ref = await json(
+    'POST',
+    '/payments/submit-reference',
+    {
+      paymentId: paymentA.payment?.id,
+      transactionReference: TX_REF,
+    },
+    studentToken,
+  );
   log('6. Submit manual M-Pesa reference', ref.status === 200, `status=${ref.status}, ref=${TX_REF}`);
 
   const saEmail = process.env.E2E_SA_EMAIL;
@@ -132,7 +140,18 @@ async function main() {
     process.exit(1);
   }
 
-  const verify = await json('POST', `/payments/manage/${paymentA.payment.id}/verify`, { note: TEST_TAG }, saToken);
+  const verify = await json(
+    'POST',
+    `/payments/manage/${paymentA.payment.id}/verify`,
+    {
+      note: TEST_TAG,
+      confirm: true,
+      confirmAccessGrant: true,
+      transactionReference: TX_REF,
+      amountKes: paymentA.payment.amount,
+    },
+    saToken,
+  );
   log('7. Super Admin verify payment', verify.status === 200, `status=${verify.status}`);
 
   const loginSt = await json('POST', '/auth/login', { email: STUDENT_EMAIL, password: STUDENT_PASSWORD });

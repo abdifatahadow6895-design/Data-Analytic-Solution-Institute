@@ -20,7 +20,13 @@ export function createApp() {
 
   app.set('trust proxy', env.trustProxy);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      // The student and Super Admin apps are separate Render origins. same-origin CORP
+      // blocks those browsers from reading /api/courses even when CORS allows them.
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(
     cors({
       origin(origin, callback) {

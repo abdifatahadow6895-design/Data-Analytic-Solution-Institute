@@ -9,6 +9,8 @@ Create three Render services. Set variables in the Render Dashboard (or Blueprin
 | Service | Type | Build | Start |
 | --- | --- | --- | --- |
 | API | Paid Web Service (`backend/`) | `npm ci && npm run build` | `npm start` |
+
+TypeScript and the `@types` packages used by `src/` are listed under `dependencies` so `NODE_ENV=production` `npm ci` still has them when `tsc` runs. ESLint, Vitest, and other toolchain packages stay in `devDependencies`.
 | Student site | Static Site (`frontend/`) | `npm ci && npm run build` | Publish `frontend/dist` |
 | Super Admin | Static Site (`super-admin/`) | `npm ci && npm run build` | Publish `super-admin/dist` |
 

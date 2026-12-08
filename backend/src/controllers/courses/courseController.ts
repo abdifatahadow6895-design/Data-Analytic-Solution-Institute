@@ -16,11 +16,21 @@ function param(value: string | string[] | undefined, label: string): string {
 }
 
 export const listCourses = asyncHandler(async (_req, res: Response) => {
-  const courses = await listPublishedCourses();
+  const { courses, missingOfficialCourses, expectedOfficialCount } = await listPublishedCourses();
+  const missingLabel = missingOfficialCourses.map((row) => row.title).join(', ');
   res.status(200).json({
     success: true,
-    message: 'Published courses',
-    data: { courses },
+    message:
+      missingOfficialCourses.length > 0
+        ? `Published courses. Missing official catalogue entries: ${missingLabel}. Run the approved catalogue seed script; GET /api/courses does not insert records.`
+        : 'Published courses',
+    data: {
+      courses,
+      catalogue: {
+        expectedCount: expectedOfficialCount,
+        missing: missingOfficialCourses,
+      },
+    },
   });
 });
 

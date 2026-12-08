@@ -1,4 +1,4 @@
-import mongoose, { Schema, type Document, type Model } from 'mongoose';
+import mongoose, { Schema, type Document, type Model, type Types } from 'mongoose';
 
 export type CourseStatus = 'draft' | 'published' | 'archived';
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced';
@@ -20,6 +20,7 @@ export interface ICourse {
   /** Monthly subscription fee in KSh. 0 means Super Admin has not configured a price. */
   monthlyPriceKes: number;
   isOfficialCatalogue: boolean;
+  teacherIds: Types.ObjectId[];
   currency: string;
   status: CourseStatus;
   createdAt: Date;
@@ -95,6 +96,10 @@ const courseSchema = new Schema<ICourseDocument>(
       type: Boolean,
       default: false,
       index: true,
+    },
+    teacherIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
     },
     currency: {
       type: String,

@@ -11,6 +11,8 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "catalogue:report": "tsx src/scripts/officialCatalogue.ts",
+    "catalogue:seed-missing": "tsx src/scripts/officialCatalogue.ts --apply",
     "bootstrap:super-admin": "tsx src/scripts/bootstrapSuperAdmin.ts",
     "migrate:remove-admin-role": "tsx src/scripts/migrateRemoveAdminRole.ts",
     "migrate:payment-transaction-reference": "tsx src/scripts/migratePaymentTransactionReferenceIndex.ts"

@@ -18,6 +18,9 @@ interface LiveStats {
   teachers: number;
   pendingTeachers?: number;
   students: number;
+  activeStudents?: number;
+  approvedTeachers?: number;
+  totalCourses?: number;
   suspendedAccounts: number;
   superAdmins: number;
   publishedCourses?: number;
@@ -99,10 +102,9 @@ export function SuperAdminDashboardPage() {
     };
   }, [isAuthenticated, isPreview]);
 
-  const teacherCount = liveStats?.teachers;
+  const teacherCount = liveStats?.approvedTeachers ?? liveStats?.teachers;
   const studentCount = liveStats?.students;
   const superAdminCount = liveStats?.superAdmins;
-  const userCount = liveStats?.totalUsers;
 
   return (
     <div className="space-y-6">
@@ -140,25 +142,11 @@ export function SuperAdminDashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <DarkKpi
-          label="Total Users"
-          value={userCount === undefined ? '—' : String(userCount)}
-          icon={Users}
-          accent="#8B5CF6"
-          hint={liveStats ? 'Live directory count' : 'Live count not loaded'}
-        />
-        <DarkKpi
-          label="Courses"
-          value={liveStats?.publishedCourses === undefined ? '—' : String(liveStats.publishedCourses)}
-          icon={BookOpen}
-          accent="#3B82F6"
-          hint="Published catalogue courses"
-        />
-        <DarkKpi
-          label="Students"
+          label="Total students"
           value={studentCount === undefined ? '—' : String(studentCount)}
           icon={GraduationCap}
           accent="#22D3EE"
-          hint={liveStats ? 'Live student accounts' : 'Live count not loaded'}
+          hint={liveStats?.activeStudents === undefined ? 'Live student accounts' : `${liveStats.activeStudents} active`}
         />
         <DarkKpi
           label="Pending payments"
@@ -166,6 +154,20 @@ export function SuperAdminDashboardPage() {
           icon={CreditCard}
           accent="#F97316"
           hint="Awaiting Super Admin verification"
+        />
+        <DarkKpi
+          label="Approved teachers"
+          value={teacherCount === undefined ? '—' : String(teacherCount)}
+          icon={Users}
+          accent="#8B5CF6"
+          hint={liveStats?.pendingTeachers === undefined ? 'Active teachers' : `${liveStats.pendingTeachers} applications pending`}
+        />
+        <DarkKpi
+          label="Courses"
+          value={(liveStats?.totalCourses ?? liveStats?.publishedCourses) === undefined ? '—' : String(liveStats?.totalCourses ?? liveStats?.publishedCourses)}
+          icon={BookOpen}
+          accent="#3B82F6"
+          hint="Published catalogue courses"
         />
       </div>
 

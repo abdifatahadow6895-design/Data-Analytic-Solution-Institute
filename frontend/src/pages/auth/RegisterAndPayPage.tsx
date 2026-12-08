@@ -15,6 +15,9 @@ import {
 
 type Step = 'details' | 'reference' | 'done';
 
+const OFFICIAL_PACKAGE_KES = 5000;
+const OFFICIAL_RECIPIENT = '+254715238217';
+
 export function RegisterAndPayPage() {
   const { isAuthenticated } = useAuth();
   const [courses, setCourses] = useState<CourseDto[]>([]);
@@ -28,7 +31,7 @@ export function RegisterAndPayPage() {
   const [transactionReference, setTransactionReference] = useState('');
   const [recipient, setRecipient] = useState<string | null>(null);
   const [recipientConfigured, setRecipientConfigured] = useState(false);
-  const [packagePriceKes, setPackagePriceKes] = useState<number | null>(null);
+  const [packagePriceKes, setPackagePriceKes] = useState<number>(OFFICIAL_PACKAGE_KES);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,16 +40,30 @@ export function RegisterAndPayPage() {
 
   useEffect(() => {
     void (async () => {
-      const [list, status, site] = await Promise.all([
-        fetchPublishedCourses(),
-        api.get('/payments/mpesa/status'),
-        api.get('/site/status'),
-      ]);
-      setCourses(list);
-      setRecipient(status.data?.data?.manualRecipient ?? null);
-      setRecipientConfigured(Boolean(status.data?.data?.recipientConfigured));
-      setPackagePriceKes(status.data?.data?.packagePriceKes ?? null);
-      const siteData = site.data?.data as
+      const coursesResult = await fetchPublishedCourses().catch(() => null);
+      const statusResult = await api.get('/payments/mpesa/status').catch(() => null);
+      const siteResult = await api.get('/site/status').catch(() => null);
+
+      if (!coursesResult || coursesResult.length === 0) {
+        setError('Unable to load courses. Please refresh.');
+      } else {
+        setCourses(coursesResult);
+        setError(null);
+      }
+
+      const statusData = statusResult?.data?.data as
+        | { manualRecipient?: string | null; recipientConfigured?: boolean; packagePriceKes?: number }
+        | undefined;
+      const packagePrice =
+        typeof statusData?.packagePriceKes === 'number' && statusData.packagePriceKes >= 1
+          ? statusData.packagePriceKes
+          : OFFICIAL_PACKAGE_KES;
+      setPackagePriceKes(packagePrice);
+      const recipientNumber = statusData?.manualRecipient?.trim() || OFFICIAL_RECIPIENT;
+      setRecipient(recipientNumber);
+      setRecipientConfigured(Boolean(statusData?.recipientConfigured) || Boolean(recipientNumber));
+
+      const siteData = siteResult?.data?.data as
         | { registrationOpen?: boolean; notice?: string | null }
         | undefined;
       if (siteData && siteData.registrationOpen === false) {
@@ -54,7 +71,7 @@ export function RegisterAndPayPage() {
           siteData.notice || 'Public registration is closed. Existing students can still sign in.',
         );
       }
-    })().catch(() => setError('Unable to load courses. Please refresh.'));
+    })();
   }, []);
 
   const selectedCourses = useMemo(
@@ -62,7 +79,7 @@ export function RegisterAndPayPage() {
     [courses, selectedIds],
   );
 
-  const totalKes = selectedIds.length > 0 ? packagePriceKes ?? 0 : 0;
+  const totalKes = selectedIds.length > 0 ? packagePriceKes : 0;
 
   if (isAuthenticated) {
     return <Navigate to="/student" replace />;
@@ -238,7 +255,14 @@ export function RegisterAndPayPage() {
                         />
                         <span className="flex-1">
                           <span className="block text-sm font-semibold text-[#0B1F4A]">{c.title}</span>
-                          <span className="text-xs text-[#0B1F4A]/55">Included in the monthly package</span>
+                          <span className="block text-xs text-[#0B1F4A]/55">
+                            {c.level} · {c.duration || 'Monthly access'}
+                          </span>
+                          {c.description ? (
+                            <span className="mt-1 block text-xs leading-relaxed text-[#0B1F4A]/60">
+                              {c.description}
+                            </span>
+                          ) : null}
                         </span>
                       </label>
                     </li>
@@ -272,8 +296,12 @@ export function RegisterAndPayPage() {
                   <p className="mt-2 text-sm text-[#0B1F4A]/50">No courses selected yet.</p>
                 )}
                 <p className="mt-3 text-2xl font-bold text-[#0B1F4A]">
-                  {formatKes(totalKes || 0)}
-                  <span className="ml-1 text-sm font-medium text-[#0B1F4A]/55">total</span>
+                  {formatKes(selectedIds.length > 0 ? packagePriceKes : 0)}
+                  <span className="ml-1 text-sm font-medium text-[#0B1F4A]/55">per month</span>
+                </p>
+                <p className="mt-1 text-xs text-[#0B1F4A]/55">
+                  Official package {formatKes(packagePriceKes)} per student per month, whether you
+                  select one course or all six.
                 </p>
               </div>
 
@@ -286,6 +314,7 @@ export function RegisterAndPayPage() {
               <button
                 type="submit"
                 disabled={loading || selectedIds.length === 0 || Boolean(registrationNotice)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B1F4A] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
               >
                 <CreditCard size={16} />
                 {loading ? 'Saving…' : 'Continue'}

@@ -4,9 +4,12 @@ import { env } from './env';
 /**
  * Connects to MongoDB using Mongoose.
  */
-export async function connectDatabase(uri: string = env.mongodbUri): Promise<void> {
+export async function connectDatabase(
+  uri: string = env.mongodbUri,
+  options?: mongoose.ConnectOptions,
+): Promise<void> {
   mongoose.set('strictQuery', true);
-  await mongoose.connect(uri);
+  await mongoose.connect(uri, options);
   if (!env.isTest) {
     console.log('MongoDB connected successfully');
   }

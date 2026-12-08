@@ -21,6 +21,7 @@ export function CoursesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [packagePrice, setPackagePrice] = useState('5000');
   const [titleDraft, setTitleDraft] = useState('');
+  const [descriptionDraft, setDescriptionDraft] = useState('');
   const [statusDraft, setStatusDraft] = useState<'draft' | 'published' | 'archived'>('published');
   const [busy, setBusy] = useState(false);
 
@@ -59,6 +60,7 @@ export function CoursesPage() {
   function startEdit(course: AdminCourseDto) {
     setEditingId(course.id);
     setTitleDraft(course.title);
+    setDescriptionDraft(course.description ?? '');
     setStatusDraft(course.status as typeof statusDraft);
     setError(null);
     setNotice(null);
@@ -89,6 +91,7 @@ export function CoursesPage() {
       await updateAdminCoursePricing(courseId, {
         pricingModel: 'monthly',
         title: titleDraft.trim() || undefined,
+        description: descriptionDraft.trim(),
         status: statusDraft,
       });
       setNotice('Course updated. The monthly fee is the package price, not a separate course charge.');
@@ -111,15 +114,24 @@ export function CoursesPage() {
       header: 'Course',
       render: (row) =>
         editingId === row.id ? (
-          <input
-            value={titleDraft}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            className="w-full min-w-[12rem] rounded-md border border-white/15 bg-[#0f172a] px-2 py-1.5 text-sm text-white"
-          />
+          <div className="space-y-2">
+            <input
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              className="w-full min-w-[12rem] rounded-md border border-white/15 bg-[#0f172a] px-2 py-1.5 text-sm text-white"
+            />
+            <textarea
+              value={descriptionDraft}
+              onChange={(e) => setDescriptionDraft(e.target.value)}
+              rows={3}
+              className="w-full min-w-[16rem] rounded-md border border-white/15 bg-[#0f172a] px-2 py-1.5 text-xs text-white"
+            />
+          </div>
         ) : (
           <div>
             <p className="font-medium text-white">{row.title}</p>
             <p className="text-xs text-white/40">{row.slug}</p>
+            {row.description ? <p className="mt-1 max-w-md text-xs text-white/55">{row.description}</p> : null}
           </div>
         ),
     },

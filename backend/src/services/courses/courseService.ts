@@ -3,27 +3,33 @@ import { Lesson } from '../../models/Lesson';
 import { ApiError } from '../../utils/ApiError';
 import { assertCourseAccess, evaluateCourseAccess } from '../access/courseAccess';
 import { configuredMonthlyPriceKes } from './coursePricing';
-import { ensureCatalogueSeeded } from './catalogueSeed';
+import { OFFICIAL_COURSE_SLUGS, OFFICIAL_COURSE_TITLES } from './catalogueDefinition';
+import { reportOfficialCatalogueGaps } from './catalogueReport';
+import { getMonthlyPackagePriceKes } from '../institution/billingPolicy';
 
-function serializeCourse(course: {
-  _id: { toString(): string };
-  title: string;
-  slug: string;
-  description?: string;
-  contentOverview?: string;
-  duration: string;
-  level: string;
-  learningOutcomes?: string[];
-  topics?: string[];
-  pricingModel?: string;
-  oneTimePriceKes?: number;
-  monthlyPriceKes: number;
-  currency: string;
-  status: string;
-  isOfficialCatalogue?: boolean;
-}) {
+function serializeCourse(
+  course: {
+    _id: { toString(): string };
+    title: string;
+    slug: string;
+    description?: string;
+    contentOverview?: string;
+    duration: string;
+    level: string;
+    learningOutcomes?: string[];
+    topics?: string[];
+    pricingModel?: string;
+    oneTimePriceKes?: number;
+    monthlyPriceKes: number;
+    currency: string;
+    status: string;
+    isOfficialCatalogue?: boolean;
+    teacherIds?: { toString(): string }[];
+  },
+  packagePriceKes?: number,
+) {
   const pricingModel = (course.pricingModel ?? 'monthly') as 'one_time' | 'monthly';
-  const priceKes = configuredMonthlyPriceKes(course) ?? 0;
+  const priceKes = packagePriceKes ?? configuredMonthlyPriceKes(course) ?? 0;
   return {
     id: course._id.toString(),
     title: course.title,
@@ -37,31 +43,50 @@ function serializeCourse(course: {
     pricingModel,
     oneTimePriceKes: course.oneTimePriceKes ?? priceKes,
     monthlyPriceKes: course.monthlyPriceKes,
+    packagePriceKes: priceKes,
     priceKes,
     currency: course.currency,
     status: course.status,
     isOfficialCatalogue: Boolean(course.isOfficialCatalogue),
+    teacherIds: (course as { teacherIds?: { toString(): string }[] }).teacherIds?.map((id) => id.toString()) ?? [],
+  };
+}
+
+export function officialCatalogueFilter() {
+  return {
+    $or: [
+      { isOfficialCatalogue: true },
+      { slug: { $in: [...OFFICIAL_COURSE_SLUGS] } },
+      { title: { $in: [...OFFICIAL_COURSE_TITLES] } },
+    ],
   };
 }
 
 export async function listPublishedCourses() {
-  await ensureCatalogueSeeded();
-  const courses = await Course.find({
-    status: 'published',
-    isOfficialCatalogue: true,
-  })
-    .sort({ title: 1 })
-    .lean();
-  return courses.map(serializeCourse);
+  const packagePriceKes = await getMonthlyPackagePriceKes();
+  const [courses, catalogue] = await Promise.all([
+    Course.find({
+      status: 'published',
+      ...officialCatalogueFilter(),
+    })
+      .sort({ title: 1 })
+      .lean(),
+    reportOfficialCatalogueGaps(),
+  ]);
+  return {
+    courses: courses.map((course) => serializeCourse(course, packagePriceKes)),
+    missingOfficialCourses: catalogue.missing,
+    expectedOfficialCount: catalogue.expectedCount,
+  };
 }
 
 export async function getPublishedCourseBySlug(slug: string) {
-  await ensureCatalogueSeeded();
   const course = await Course.findOne({ slug, status: 'published' }).lean();
   if (!course) {
     throw new ApiError(404, 'Course not found');
   }
-  return serializeCourse(course);
+  const packagePriceKes = await getMonthlyPackagePriceKes();
+  return serializeCourse(course, packagePriceKes);
 }
 
 export async function getCourseAccessForStudent(studentId: string, courseId: string) {

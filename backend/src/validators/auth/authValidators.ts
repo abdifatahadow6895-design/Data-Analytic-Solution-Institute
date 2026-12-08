@@ -66,6 +66,29 @@ export const reviewTeacherSchema = z
   })
   .strict();
 
+export const managedUserStatusSchema = z
+  .object({
+    status: z.enum(['active', 'suspended']),
+    confirm: z.literal(true),
+  })
+  .strict();
+
+export const inviteSuperAdminSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254),
+    password: passwordSchema,
+    confirm: z.literal(true),
+  })
+  .strict();
+
+export const assignCourseTeachersSchema = z
+  .object({
+    teacherIds: z.array(z.string().regex(/^[a-fA-F0-9]{24}$/)).max(20),
+    confirm: z.literal(true),
+  })
+  .strict();
+
 export const resetPasswordSchema = z
   .object({
     token: z.string().trim().min(32).max(200),

@@ -85,6 +85,56 @@ describe('Course payments and subscription access', () => {
     expect(res.body.data.courses.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('GET /api/courses performs no database writes', async () => {
+    const { Lesson } = await import('../src/models/Lesson');
+    const { InstitutionSettings } = await import('../src/models/InstitutionSettings');
+    await seedCourse();
+    const snapshot = async () =>
+      JSON.stringify({
+        courses: await Course.find().sort({ _id: 1 }).lean(),
+        lessons: await Lesson.find().sort({ _id: 1 }).lean(),
+        settings: await InstitutionSettings.find().sort({ _id: 1 }).lean(),
+        payments: await Payment.countDocuments(),
+        courseCount: await Course.countDocuments(),
+      });
+    const before = await snapshot();
+    const empty = await request(app).get('/api/courses');
+    expect(empty.status).toBe(200);
+    expect(await snapshot()).toBe(before);
+
+    await Course.deleteMany({});
+    const missing = await request(app).get('/api/courses');
+    expect(missing.status).toBe(200);
+    expect(missing.body.data.courses).toEqual([]);
+    expect(missing.body.data.catalogue.missing).toHaveLength(6);
+    expect(await Course.countDocuments()).toBe(0);
+    expect(await Lesson.countDocuments()).toBe(0);
+  });
+
+  it('lists official catalogue slugs even when isOfficialCatalogue is unset', async () => {
+    await Course.create({
+      title: 'Advanced Excel',
+      slug: 'advanced-excel',
+      description: 'Excel for analysts',
+      contentOverview: 'Spreadsheets',
+      duration: 'Monthly',
+      level: 'Intermediate',
+      learningOutcomes: ['Analyse'],
+      topics: ['Excel'],
+      pricingModel: 'one_time',
+      monthlyPriceKes: 0,
+      oneTimePriceKes: 0,
+      isOfficialCatalogue: false,
+      currency: 'KES',
+      status: 'published',
+    });
+    const res = await request(app).get('/api/courses');
+    expect(res.status).toBe(200);
+    const titles = (res.body.data.courses as Array<{ title: string }>).map((row) => row.title);
+    expect(titles).toContain('Advanced Excel');
+    expect(res.body.data.courses[0].packagePriceKes).toBe(5000);
+  });
+
   it('rejects unpaid lesson access via API', async () => {
     const student = await createUser({
       email: 'pay-student@dasi.test',
@@ -550,6 +600,15 @@ describe('Course payments and subscription access', () => {
     expect(await User.countDocuments({ email: 'existing-student@dasi.test' })).toBe(1);
   });
 
+  it('does not insert official courses unless apply is true', async () => {
+    const { syncOfficialCatalogue } = await import('../src/services/courses/catalogueSeed');
+    const dry = await syncOfficialCatalogue();
+    expect(dry.applied).toBe(false);
+    expect(dry.inserted).toEqual([]);
+    expect(dry.missing).toHaveLength(6);
+    expect(await Course.countDocuments()).toBe(0);
+  });
+
   it('does not overwrite an existing course price or catalogue fields during sync', async () => {
     const course = await Course.create({
       title: 'Advanced Excel (institution title)',
@@ -568,7 +627,7 @@ describe('Course payments and subscription access', () => {
       status: 'published',
     });
     const { syncOfficialCatalogue } = await import('../src/services/courses/catalogueSeed');
-    await syncOfficialCatalogue();
+    await syncOfficialCatalogue({ apply: true });
     const stored = await Course.findById(course._id).lean();
     expect(stored?.monthlyPriceKes).toBe(7200);
     expect(stored?.oneTimePriceKes).toBe(5000);

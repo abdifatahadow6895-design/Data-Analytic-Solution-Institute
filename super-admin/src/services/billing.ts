@@ -53,6 +53,7 @@ export interface AdminCourseDto {
   duration: string;
   level: string;
   isOfficialCatalogue?: boolean;
+  teacherIds?: string[];
 }
 
 export async function fetchAdminPayments(): Promise<AdminPaymentDto[]> {

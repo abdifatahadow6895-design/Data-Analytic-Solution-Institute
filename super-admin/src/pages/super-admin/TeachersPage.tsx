@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { PageHeader } from '@/components/ui/PageHeader';
 import api from '@/services/api';
+import { fetchAdminCourses, type AdminCourseDto } from '@/services/billing';
 
 interface TeacherApplication {
   id: string;
@@ -17,12 +18,17 @@ interface TeacherApplication {
 
 export function TeachersPage() {
   const [rows, setRows] = useState<TeacherApplication[]>([]);
+  const [courses, setCourses] = useState<AdminCourseDto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await api.get('/super-admin/teachers');
-    setRows((res.data?.data?.applications as TeacherApplication[]) ?? []);
+    const [teachers, catalogue] = await Promise.all([
+      api.get('/super-admin/teachers'),
+      fetchAdminCourses(),
+    ]);
+    setRows((teachers.data?.data?.applications as TeacherApplication[]) ?? []);
+    setCourses(catalogue);
   }, []);
 
   useEffect(() => {
@@ -50,11 +56,31 @@ export function TeachersPage() {
     }
   }
 
+  async function setStatus(id: string, status: 'active' | 'suspended') {
+    if (!window.confirm(status === 'suspended' ? 'Suspend this teacher?' : 'Reactivate this teacher?')) return;
+    await api.patch(`/super-admin/users/${id}/status`, { status, confirm: true });
+    setNote(status === 'suspended' ? 'Teacher suspended.' : 'Teacher reactivated.');
+    await load();
+  }
+
+  async function assign(courseId: string, teacherId: string, assigned: boolean) {
+    const course = courses.find((item) => item.id === courseId);
+    const current = new Set(course?.teacherIds ?? []);
+    if (assigned) current.add(teacherId);
+    else current.delete(teacherId);
+    await api.patch(`/super-admin/courses/${courseId}/teachers`, {
+      teacherIds: [...current],
+      confirm: true,
+    });
+    setNote('Course assignment saved.');
+    await load();
+  }
+
   return (
     <div>
       <PageHeader
-        title="Teacher applications"
-        description="Pending applications cannot use the teacher portal. Approval uses the password the applicant chose."
+        title="Teachers"
+        description="Review applications, approve or reject them, assign approved teachers to courses, and suspend accounts when needed."
       />
       {error ? <p className="mb-3 text-sm text-red-300">{error}</p> : null}
       {note ? <p className="mb-3 text-sm text-emerald-300">{note}</p> : null}
@@ -68,18 +94,48 @@ export function TeachersPage() {
                 <p className="mt-1 text-white/80">Status: {row.status}</p>
                 <p className="mt-1 text-white/70">{row.specialization}</p>
                 <p className="text-white/60">{row.qualifications}</p>
+                <p className="text-white/60">{row.teachingExperience}</p>
                 {row.rejectionReason ? <p className="text-amber-200">Reason: {row.rejectionReason}</p> : null}
               </div>
-              {row.status === 'pending' ? (
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => void review(row.id, 'approve')} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold">Approve</button>
-                  <button type="button" onClick={() => void review(row.id, 'reject')} className="rounded-md bg-red-800 px-3 py-2 text-xs font-semibold">Reject</button>
-                </div>
-              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {row.status === 'pending' ? (
+                  <>
+                    <button type="button" onClick={() => void review(row.id, 'approve')} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold">Approve</button>
+                    <button type="button" onClick={() => void review(row.id, 'reject')} className="rounded-md bg-red-800 px-3 py-2 text-xs font-semibold">Reject</button>
+                  </>
+                ) : null}
+                {row.status === 'active' ? (
+                  <button type="button" onClick={() => void setStatus(row.id, 'suspended')} className="rounded-md bg-red-800 px-3 py-2 text-xs font-semibold">Suspend</button>
+                ) : null}
+                {row.status === 'suspended' ? (
+                  <button type="button" onClick={() => void setStatus(row.id, 'active')} className="rounded-md bg-emerald-700 px-3 py-2 text-xs font-semibold">Reactivate</button>
+                ) : null}
+              </div>
             </div>
+            {row.status === 'active' ? (
+              <fieldset className="mt-3 rounded-md border border-white/10 p-3">
+                <legend className="px-1 text-xs uppercase tracking-wide text-white/50">Assigned courses</legend>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {courses.map((course) => {
+                    const checked = (course.teacherIds ?? []).includes(row.id);
+                    return (
+                      <li key={course.id}>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(event) => void assign(course.id, row.id, event.target.checked)}
+                          />
+                          {course.title}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            ) : null}
           </li>
         ))}
-        {rows.length === 0 && !error ? <p className="text-sm text-white/50">No teacher applications yet.</p> : null}
       </ul>
     </div>
   );

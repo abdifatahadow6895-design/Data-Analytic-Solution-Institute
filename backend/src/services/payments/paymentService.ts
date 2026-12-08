@@ -9,7 +9,6 @@ import { ApiError } from '../../utils/ApiError';
 import { evaluateCourseAccess } from '../access/courseAccess';
 import { writeAuditLog } from '../audit/auditService';
 import { initiateStkPush, normalizeMpesaPhone } from './mpesaService';
-import { ensureCatalogueSeeded } from '../courses/catalogueSeed';
 import { notifyUser } from '../notifications/notificationService';
 import {
   addCalendarMonth,
@@ -308,7 +307,6 @@ export async function initiateCoursePayment(
   meta?: { ip?: string; userAgent?: string },
 ) {
   await assertMpesaRecipientConfigured();
-  await ensureCatalogueSeeded();
 
   const student = await User.findById(studentId);
   if (!student || student.role !== 'student') {
@@ -619,9 +617,9 @@ export async function listStudentSubscriptions(studentId: string) {
 }
 
 export async function getStudentBillingDashboard(studentId: string) {
-  await ensureCatalogueSeeded();
+  const { officialCatalogueFilter } = await import('../courses/courseService');
   const [courses, subscriptions, payments] = await Promise.all([
-    Course.find({ status: 'published', isOfficialCatalogue: true }).sort({ title: 1 }).lean(),
+    Course.find({ status: 'published', ...officialCatalogueFilter() }).sort({ title: 1 }).lean(),
     listStudentSubscriptions(studentId),
     listStudentPayments(studentId),
   ]);
@@ -822,7 +820,6 @@ export async function registerAndPay(
   const { assertPublicRegistrationOpen } = await import('../institution/billingPolicy');
   await assertPublicRegistrationOpen();
   await assertMpesaRecipientConfigured();
-  await ensureCatalogueSeeded();
 
   const email = input.email.toLowerCase().trim();
   const phoneNumber = normalizeMpesaPhone(input.phoneNumber);
@@ -1145,7 +1142,6 @@ export async function updateCoursePricing(
   },
   adminId: string,
 ) {
-  await ensureCatalogueSeeded();
   const course = await Course.findById(courseId);
   if (!course) {
     throw new ApiError(404, 'Course not found');
@@ -1184,8 +1180,8 @@ export async function updateCoursePricing(
 }
 
 export async function listAdminCourses() {
-  await ensureCatalogueSeeded();
-  const courses = await Course.find({ isOfficialCatalogue: true }).sort({ title: 1 }).lean();
+  const { officialCatalogueFilter } = await import('../courses/courseService');
+  const courses = await Course.find(officialCatalogueFilter()).sort({ title: 1 }).lean();
   return courses.map((c) => ({
     id: c._id.toString(),
     title: c.title,
@@ -1199,6 +1195,7 @@ export async function listAdminCourses() {
     duration: c.duration,
     level: c.level,
     isOfficialCatalogue: c.isOfficialCatalogue,
+    teacherIds: (c.teacherIds ?? []).map((id) => id.toString()),
   }));
 }
 

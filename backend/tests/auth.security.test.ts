@@ -147,6 +147,49 @@ describe('Authentication and Super Admin authorization', () => {
     expect(meRes.status).toBe(403);
   });
 
+  it('lets Super Admin invite another Super Admin and refuses students', async () => {
+    const admin = await createUser({
+      email: 'owner-invite@dasi.test',
+      password: 'Password123!',
+      role: 'super_admin',
+    });
+    const student = await createUser({
+      email: 'cannot-invite@dasi.test',
+      password: 'Password123!',
+      role: 'student',
+    });
+    const forbidden = await request(app)
+      .post('/api/super-admin/administrators')
+      .set('Authorization', `Bearer ${accessTokenFor(student._id.toString(), 'student')}`)
+      .send({
+        fullName: 'Second Owner',
+        email: 'second.owner@dasi.test',
+        password: 'Password123!',
+        confirm: true,
+      });
+    expect(forbidden.status).toBe(403);
+
+    const invited = await request(app)
+      .post('/api/super-admin/administrators')
+      .set('Authorization', `Bearer ${accessTokenFor(admin._id.toString(), 'super_admin')}`)
+      .send({
+        fullName: 'Second Owner',
+        email: 'second.owner@dasi.test',
+        password: 'Password123!',
+        confirm: true,
+      });
+    expect(invited.status).toBe(201);
+    expect(invited.body.data.administrator.role).toBe('super_admin');
+    expect(invited.body.data.administrator.password).toBeUndefined();
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'second.owner@dasi.test',
+      password: 'Password123!',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.role).toBe('super_admin');
+  });
+
   it('9. public users cannot register as Super Admin', async () => {
     const res = await request(app).post('/api/auth/register').send({
       fullName: 'Attacker',

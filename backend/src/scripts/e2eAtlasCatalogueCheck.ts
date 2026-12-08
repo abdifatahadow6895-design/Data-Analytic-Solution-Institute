@@ -1,10 +1,13 @@
 /**
  * Read-only catalogue verification against configured MONGODB_URI.
- * Does not delete or mutate existing business data except catalogue upsert sync.
+ * Does not insert, update, or delete records.
  */
+import '../config/mongooseReadOnly';
 import dotenv from 'dotenv';
+import { MONGOOSE_READ_ONLY_CONNECT_OPTIONS } from '../config/mongooseReadOnly';
 import { connectDatabase, disconnectDatabase } from '../config/database';
-import { ensureCatalogueSeeded, OFFICIAL_COURSE_SLUGS } from '../services/courses/catalogueSeed';
+import { OFFICIAL_COURSE_SLUGS } from '../services/courses/catalogueDefinition';
+import { reportOfficialCatalogueGaps } from '../services/courses/catalogueReport';
 import { Course } from '../models/Course';
 
 dotenv.config();
@@ -24,10 +27,11 @@ async function main() {
     throw new Error(`Expected database dasi_lms, got ${dbName}`);
   }
 
-  await connectDatabase();
-  await ensureCatalogueSeeded();
-
-  const courses = await Course.find({ isOfficialCatalogue: true, slug: { $in: [...OFFICIAL_COURSE_SLUGS] } })
+  await connectDatabase(process.env.MONGODB_URI, { ...MONGOOSE_READ_ONLY_CONNECT_OPTIONS });
+  const gaps = await reportOfficialCatalogueGaps();
+  const courses = await Course.find({
+    $or: [{ slug: { $in: [...OFFICIAL_COURSE_SLUGS] } }, { isOfficialCatalogue: true }],
+  })
     .sort({ title: 1 })
     .lean();
 
@@ -44,10 +48,9 @@ async function main() {
     JSON.stringify(
       {
         check: 'official_catalogue',
-        expectedCount: OFFICIAL_COURSE_SLUGS.length,
-        foundCount: report.length,
-        allFiveThousand: report.every((c) => c.oneTimePriceKes === 5000),
-        allOneTime: report.every((c) => c.pricingModel === 'one_time'),
+        expectedCount: gaps.expectedCount,
+        foundCount: gaps.foundCount,
+        missing: gaps.missing,
         courses: report,
       },
       null,
@@ -55,10 +58,7 @@ async function main() {
     ),
   );
 
-  if (report.length !== OFFICIAL_COURSE_SLUGS.length) {
-    process.exitCode = 1;
-  }
-  if (!report.every((c) => c.oneTimePriceKes === 5000)) {
+  if (gaps.missing.length > 0) {
     process.exitCode = 1;
   }
 

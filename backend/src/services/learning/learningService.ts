@@ -67,12 +67,13 @@ async function assertCanManageCourse(actor: AuthUserContext, courseId: string) {
   if (actor.role !== 'teacher') {
     throw new ApiError(403, 'Only Super Admin or an assigned teacher can manage this course');
   }
-  const assigned = await LiveSession.exists({
+  const onCourse = await Course.exists({ _id: courseId, teacherIds: actor.id });
+  const assignedSession = await LiveSession.exists({
     course: courseId,
     teacher: actor.id,
     status: { $ne: 'cancelled' },
   });
-  if (!assigned) {
+  if (!onCourse && !assignedSession) {
     throw new ApiError(403, 'You are not assigned to this course');
   }
 }
